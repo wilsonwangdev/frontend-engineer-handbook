@@ -1,9 +1,6 @@
 name: Links
 
 on:
-  schedule:
-    # 每周一 09:30 UTC（北京 17:30）。错开整点，避开高峰
-    - cron: "30 9 * * 1"
   workflow_dispatch:
 
 permissions:
