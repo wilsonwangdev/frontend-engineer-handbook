@@ -6,12 +6,16 @@
 verbose = "info"
 no_progress = true
 
+# MDX 的 /chapter-* 等路径是正式站点路由，仓库相对链接仍按文件位置解析。
+root_dir = "public"
+remap = ['^file:///.*?/public/ https://fe.wilsonhandbook.online/']
+
 #############################  Cache  ###############################
 
 cache = true
 max_cache_age = "7d"
-# 5xx 不进缓存——服务端临时挂了不该被记成死链
-cache_exclude_status = "500.."
+# 访问限制和服务端错误留待下一次巡检重试。
+cache_exclude_status = "403,429,500.."
 
 #############################  Requests  ############################
 
@@ -35,6 +39,9 @@ exclude = [
   # mailto / urn / 自定义协议示例
   '^mailto:',
   '^urn:',
+  # 原文及交互编辑器会对自动请求返回 Cloudflare 403。
+  '^https://karpathy\.medium\.com/software-2-0-a64152b37c35$',
+  '^https://codepen\.io/$',
 ]
 
 # 跳过依赖 / 构建产物

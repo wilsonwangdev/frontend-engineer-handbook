@@ -669,29 +669,25 @@ Flex 里没有。
 排的，不是"行优先"。要"先填左边一列再填右边"就用它；要"按时间
 顺序填"它就不合适。
 
-**方案 B：CSS Grid masonry（`grid-template-rows: masonry`）——
-Safari 已支持，2026 年仍在等 Chrome / Firefox**
+**方案 B：CSS Grid Lanes（`display: grid-lanes`，实验性）**
 
 ```css
 .waterfall {
-  display: grid;
+  display: grid-lanes;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  grid-template-rows: masonry; /* 实验性 */
   gap: 1rem;
 }
 ```
 
-按"行优先"自动排版的现代答案——但**不要在生产用**。截至 2026 年
-只有 Safari 默认开启，Chrome 仍在 flag 后。一手参考：
-[MDN: masonry layout](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout/Masonry_layout)
-
-- [Can I Use: masonry](https://caniuse.com/?search=masonry)。
+元素依次填入剩余空间最多的列。早期的 `grid-template-rows: masonry`
+实验语法已被取代。生产使用前查目标浏览器的支持情况，并保留可用的回退布局。
+见 [MDN 的 Grid Lanes 指南](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Grid_layout/Grid_lanes)。
 
 **方案 C：JS 库（Masonry.js / 自家算法）**——A 不够、B 不能用时的
 兜底。本手册不展开。
 
 > **怎么选**：业务能接受"列优先"用 A；非要"行优先"且小红书 / 移动
-> 端为主就 C；2027+ 等 B 全平台落地后回来重写。
+> 端为主就 C。目标浏览器都支持 Grid Lanes 后再选 B。
 
 ### 7.4 `scroll-snap`：滚动捕捉
 

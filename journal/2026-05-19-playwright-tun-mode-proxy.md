@@ -60,5 +60,5 @@ Playwright 的 webServer health-check 用 Node http 模块发起 GET，TUN 把�
 调试网络问题时第一件事：**确认用户是否启用了 TUN/系统代理/全局代理**。
 不确认就上 env var 修补属于"在错误的层级解决问题"，会浪费大量时间。
 
-本条候选升级到 [附录 D.1 网络与代理](../content/appendix-d) —— 是中文工程师
+本条候选升级到 [附录 D 实战避坑录](https://fe.wilsonhandbook.online/appendix-d) —— 是中文工程师
 高频踩坑（Clash/Surge 在国内常见）且主流英文文档不覆盖。

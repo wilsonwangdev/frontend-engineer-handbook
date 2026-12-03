@@ -104,7 +104,7 @@ date: YYYY-MM-DD
 - [ ] 新 SPEC（id ≥ 0008）含 MADR 必需章节：
       `Context and Problem Statement` / `Decision Outcome` / `Consequences`
 - [ ] 在 specs/README.md 索引表加一行
-- [ ] 行数 ≤ 200（[HARNESS-HEALTH](../docs/HARNESS-HEALTH.md) 阈值）
+- [ ] 行数 ≤ 200（[HARNESS-HEALTH](../../docs/HARNESS-HEALTH.md) 阈值）
 
 ## 参考资料
 
