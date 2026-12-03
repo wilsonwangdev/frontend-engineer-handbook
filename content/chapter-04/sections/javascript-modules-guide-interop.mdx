@@ -12,7 +12,7 @@ prerequisites:
 
 一个 React 应用把 Vite 4 升到了 Vite 8。生产构建通过，打开有代码块的页面时却报错。页面用 `react-highlight` 渲染代码块，组件挂载后调用 `highlight.js` 的 `highlightBlock()`。应用只把高亮组件纳入自己的产物，`highlight.js` 由 CDN 提供。
 
-先看 npm 里实际安装的文件。项目里写的是 `import Highlight from "react-highlight"`，组件仓库的源码里也有 `import hljs`。但 `react-highlight@0.15.0` 的 npm 入口会加载 CommonJS 版本，里面执行的是 `require("highlight.js")`。源码和发布产物使用两套写法，排查要从当前构建读到的入口开始。[react-highlight 0.15.0 的发布产物](https://cdn.jsdelivr.net/npm/react-highlight@0.15.0/lib/index.js) · [项目源码](https://github.com/akiran/react-highlight)
+先看 npm 里实际安装的文件。项目里写的是 `import Highlight from "react-highlight"`，组件仓库的源码里也有 `import hljs`。但 `react-highlight@0.15.0` 的 npm 入口会加载 CommonJS 版本，里面执行的是 `require("highlight.js")`。源码和发布产物使用两套写法，排查要从当前构建读到的入口开始。[react-highlight 0.15.0 的发布产物](https://cdn.jsdelivr.net/npm/react-highlight@0.15.0/lib/index.js) · [react-highlight 0.15.0 的组件源码](https://cdn.jsdelivr.net/npm/react-highlight@0.15.0/src/index.js)（英文）
 
 ### 第一处失败：产物里还在调用 require
 
@@ -26,7 +26,7 @@ import highlighter from "https://cdn.example/highlight.mjs"; // Vite 4
 const highlighter = __require("https://cdn.example/highlight.mjs"); // Vite 8
 ```
 
-这两行来自不同产物。Vite 4 的 Rollup CommonJS 转换把这条外部调用改成了默认导入，浏览器发起 CDN 请求后便能使用高亮 API。换成 Vite 8 的 Rolldown 后，顶层外置配置保留了 `require` 的加载形式，`output.paths` 仍然成功写入 URL。生成 JavaScript 可以通过构建，但浏览器执行到 `__require()` 时缺少 Node.js 的加载接口，甚至还没发出对应的 CDN 请求。这时检查服务器状态或 CORS 并不能定位这条错误。[Rollup CommonJS 插件的外置规则](https://github.com/rollup/plugins/tree/master/packages/commonjs#esmexternals) · [Rolldown 对外部 require 的处理](https://rolldown.rs/in-depth/bundling-cjs#require-external-modules)
+这两行来自不同产物。Vite 4 的 Rollup CommonJS 转换把这条外部调用改成了默认导入，浏览器发起 CDN 请求后便能使用高亮 API。换成 Vite 8 的 Rolldown 后，顶层外置配置保留了 `require` 的加载形式，`output.paths` 仍然成功写入 URL。生成 JavaScript 可以通过构建，但浏览器执行到 `__require()` 时缺少 Node.js 的加载接口，甚至还没发出对应的 CDN 请求。这时检查服务器状态或 CORS 并不能定位这条错误。[Rollup CommonJS 插件的外置规则](https://github.com/rollup/plugins/tree/master/packages/commonjs#esmexternals) · [Rolldown 对外部 require 的处理](https://rolldown.rs/in-depth/bundling-cjs#require-external-modules)（英文）
 
 ### 第二处失败：CDN 返回了模块，组件却读错了值
 
@@ -40,7 +40,7 @@ Rolldown 提供 `esmExternalRequirePlugin()`，可以用 ESM `import` 获取外�
 | 插件为 CommonJS 返回的值     | `{ default: api }`，是从模块命名空间复制出来的对象。                    |
 | 组件的默认导入辅助函数处理后 | `{ default: { default: api } }`，因为传入的对象没有 `__esModule` 标记。 |
 
-组件最后调用 `_highlight2.default.highlightBlock(...)`，这层 `default` 上只有另一个 `default`，于是报 `highlightBlock is not a function`。这一次 CDN 请求已经成功。对照浏览器的网络面板，就能把加载方式的问题和返回值形状的问题分开。[Rolldown 外置 require 插件的返回值规则](https://rolldown.rs/builtin-plugins/esm-external-require#how-it-works) · [Babel 的默认导入互操作](https://babeljs.io/docs/babel-plugin-transform-modules-commonjs#importinterop)
+组件最后调用 `_highlight2.default.highlightBlock(...)`，这层 `default` 上只有另一个 `default`，于是报 `highlightBlock is not a function`。这一次 CDN 请求已经成功。对照浏览器的网络面板，就能把加载方式的问题和返回值形状的问题分开。[Rolldown 外置 require 插件的返回值规则](https://rolldown.rs/builtin-plugins/esm-external-require#how-it-works) · [Babel 的默认导入互操作](https://babeljs.io/docs/babel-plugin-transform-modules-commonjs#importinterop)（英文）
 
 ### 恢复高亮，再保留 CDN 外置
 
@@ -103,7 +103,7 @@ console.log(label(1250));
 
 ### 哪一版 Node.js 可以直接执行
 
-对象解构属于 ES2015 的语言语法。Node.js **v6.0.0** 随附 [V8 引擎的 5.0 版](https://nodejs.org/en/blog/release/v6.0.0)，上面的简单对象解构可以直接使用，无需运行参数或构建步骤。Node.js v4.9.1 和 v5.12.0 随附的 V8 仍把解构列在默认关闭的 `--harmony_destructuring` 实验开关下。核查目标环境时，用那一版 Node.js 跑这个独立探针。
+对象解构属于 ES2015 的语言语法。Node.js **v6.0.0** 随附 [V8 引擎的 5.0 版](https://nodejs.org/en/blog/release/v6.0.0)（英文），上面的简单对象解构可以直接使用，无需运行参数或构建步骤。Node.js v4.9.1 和 v5.12.0 随附的 V8 仍把解构列在默认关闭的 `--harmony_destructuring` 实验开关下。核查目标环境时，用那一版 Node.js 跑这个独立探针。
 
 ```sh
 node -p "process.version + ' / V8 ' + process.versions.v8"
@@ -311,12 +311,14 @@ Babel 的 `importInterop` 和 TypeScript 的 `esModuleInterop` 都与这些兼�
 
 测试框架、开发服务器和 `tsx` 等启动器都可能先处理文件。想确认 Node.js 原生行为，可以在目标版本里直接运行独立的 `.cjs` 或 `.mjs`，去掉项目配置的加载钩子和预加载选项，再与构建命令的结果对照。发布库时则从安装后的消费者目录复验，以读者真正拿到的文件为准。
 
+本文于 2026-12-03 核对所用版本与 API。
+
 ## 延伸阅读
 
-- 更早版本的解构默认值可对照 [Node.js v4.9.1 的 V8 配置](https://github.com/nodejs/node/blob/v4.9.1/deps/v8/src/flag-definitions.h) · [v5.12.0 的 V8 配置](https://github.com/nodejs/node/blob/v5.12.0/deps/v8/src/flag-definitions.h)。
-- [Node.js CommonJS 模块包装](https://nodejs.org/api/modules.html#the-module-wrapper) · [exports 快捷引用](https://nodejs.org/api/modules.html#exports-shortcut)（英文）解释 `exports` 和 `module.exports` 的绑定。
+- 更早版本的解构默认值可对照 [Node.js v4.9.1 的 V8 配置](https://github.com/nodejs/node/blob/v4.9.1/deps/v8/src/flag-definitions.h) · [v5.12.0 的 V8 配置](https://github.com/nodejs/node/blob/v5.12.0/deps/v8/src/flag-definitions.h)（英文）。
+- [Node.js 的 exports 快捷引用](https://nodejs.org/api/modules.html#exports-shortcut)（英文）解释 `exports` 和 `module.exports` 的绑定。
 - [Node.js CommonJS 命名空间](https://nodejs.org/api/esm.html#commonjs-namespaces)（英文）描述默认导入和推断命名导出的行为。
-- [TypeScript 的 ESM/CJS 互操作说明](https://www.typescriptlang.org/docs/handbook/modules/appendices/esm-cjs-interop.html) · [Babel 的 CommonJS 转换](https://babeljs.io/docs/babel-plugin-transform-modules-commonjs)（英文）对照工具的 `default` 规则。
+- [TypeScript 的 ESM/CJS 互操作说明](https://www.typescriptlang.org/docs/handbook/modules/appendices/esm-cjs-interop.html)（英文）对照工具和 Node.js 的 `default` 规则。
 - [Node.js ESM 的文件扩展名规则](https://nodejs.org/api/esm.html#mandatory-file-extensions) · [TypeScript paths](https://www.typescriptlang.org/tsconfig/paths.html)（英文）说明路径解析由谁处理。
 - [UMD 原始示例库](https://github.com/umdjs/umd)（英文）展示同一份代码如何接入多种模块格式。
 

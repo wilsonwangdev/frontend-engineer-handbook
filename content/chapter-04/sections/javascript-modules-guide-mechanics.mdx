@@ -113,6 +113,8 @@ node -e 'import("./price-async.mjs").then(({ rate }) => console.log(rate))'
 
 第一条命令报 `ERR_REQUIRE_ASYNC_MODULE`，第二条输出 `1`。同步的 `require()` 要在返回之前完成加载。被加载的 ESM 本身或它的任意依赖用到顶层 `await`，都让这个同步入口无法成立。动态 `import()` 返回 Promise，允许调用方等待求值结束。
 
+本文于 2026-12-03 核对所用版本与 API。
+
 ## 延伸阅读
 
 - [Mozilla Hacks：Lin Clark 的 ES 模块图解](https://hacks.mozilla.org/2018/03/es-modules-a-cartoon-deep-dive/)（英文）拆开讲解构建依赖图、建立绑定和求值。

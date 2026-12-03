@@ -206,6 +206,8 @@ if (process.env.NODE_ENV === "development") {
 - 静态 import → 工具能在打包前完整分析依赖图 → 能 tree-shake、能打包成单文件
 - 动态 require → 工具必须保留所有可能的依赖 → bundle 大、无法 tree-shake
 
+<span id="23-引用-vs-拷贝" className="block scroll-mt-20" aria-hidden="true" />
+
 ### 2.3 导出对象与实时绑定
 
 **CommonJS 返回的导出对象可以共享**。解构一个属性时，本地变量会记住那一次读取的值。
@@ -453,7 +455,7 @@ async function loadESM() {
 }
 ```
 
-> 版本与同步加载条件见 [Node.js 官方文档](https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require)，可运行的对照见[实时绑定、循环依赖与顶层 await](/chapter-04/javascript-modules-guide-mechanics)。
+> Node.js 互操作规则于 2026-12-03 核对。版本与同步加载条件见 [Node.js 官方文档](https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require)（英文），可运行的对照见[实时绑定、循环依赖与顶层 await](/chapter-04/javascript-modules-guide-mechanics)。
 
 ### 4.4 常见报错
 
@@ -857,6 +859,8 @@ import { add } from "./mod.js";
 import add from "./mod.js"; // undefined
 ```
 
+<span id="94-commonjs-不能-require-esm" className="block scroll-mt-20" aria-hidden="true" />
+
 ### 9.4 CommonJS 同步加载 ESM 失败
 
 **症状**：`require('./esm-mod.mjs')` 报 `ERR_REQUIRE_ESM` 或 `ERR_REQUIRE_ASYNC_MODULE`。
@@ -1033,8 +1037,6 @@ console.log(count); // 1 —— 不是 0，因为 a.js 已经增加过
 ## 12. 延伸阅读
 
 - [MDN: JavaScript 模块](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Modules) — 中文权威文档
-- [MDN: import](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Statements/import) — import 语法详解
-- [MDN: 动态 import](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Operators/import) — 动态 import 表达式
 - [V8 Blog: JavaScript modules](https://v8.dev/features/modules) **（英文）** — V8 团队对 ES 模块语义、加载、live binding 的权威讲解，理解 ESM 内部行为的最佳起点
 - [Mozilla Hacks: Lin Clark, ES modules: A cartoon deep-dive](https://hacks.mozilla.org/2018/03/es-modules-a-cartoon-deep-dive/) **（英文）** — 用图解说明模块加载、实例化与求值。
 - [Node.js: ECMAScript 模块](https://nodejs.org/api/esm.html) **（英文）** — Node.js 对 ESM 支持的官方说明
