@@ -1,0 +1,119 @@
+---
+title: 从本地导入到 npm 包与打包产物
+chapter: 4
+section: 11
+description: 用本地 tarball 验证 ESM 和 CommonJS 入口，再观察 tree shaking 与按需拆包的结果。
+tier: understand
+prerequisites:
+  - /chapter-04/javascript-modules-guide-mechanics
+---
+
+包里明明有 `price.mjs`，安装之后却可能无法通过 `price-demo/price.mjs` 导入。检查这种问题时，先生成消费者会收到的安装包，再从消费者目录运行代码。整个实验在本机完成。如果依赖已配置成 CDN 外置、构建成功却在浏览器报错，先看[专题第二篇的 Vite 升级案例](/chapter-04/javascript-modules-guide-interop)。
+
+## 让两种消费者都能找对入口
+
+新建 `price-demo/`，在里面存下一个包清单和两个模块。这个例子用两份无状态的价格函数展示入口选择。
+
+```json title="price-demo/package.json"
+{
+  "name": "price-demo",
+  "version": "1.0.0",
+  "exports": {
+    ".": {
+      "import": "./price.mjs",
+      "require": "./price.cjs"
+    }
+  }
+}
+```
+
+```js title="price-demo/price.mjs"
+export function formatPrice(cents) {
+  return "¥" + (cents / 100).toFixed(2);
+}
+
+export function debugPrice() {
+  return "DEBUG_PRICE_REPORT";
+}
+```
+
+```js title="price-demo/price.cjs"
+function formatPrice(cents) {
+  return "¥" + (cents / 100).toFixed(2);
+}
+module.exports = { formatPrice };
+```
+
+回到 `price-demo/` 的上一级，在相邻目录安装本地压缩包。
+
+```sh
+npm pack ./price-demo
+mkdir consumer
+cd consumer
+npm init -y
+npm install ../price-demo-1.0.0.tgz
+node --input-type=module -e 'import { formatPrice } from "price-demo"; console.log(formatPrice(1250), import.meta.resolve("price-demo").endsWith("/price.mjs"))'
+node -e 'console.log(require("price-demo").formatPrice(1250), require.resolve("price-demo").endsWith("/price.cjs"))'
+```
+
+最后两条命令各输出 `¥12.50 true`。Node.js 读到包名后，按加载方式选择 `exports` 里的 `import` 或 `require` 条件。这里的 `.` 指包根入口，即 `"price-demo"`。用同样的方法试一个内部路径。
+
+```sh
+node --input-type=module -e 'import "price-demo/price.mjs"'
+```
+
+即使该文件在压缩包里，这条命令也会报 `ERR_PACKAGE_PATH_NOT_EXPORTED`。包清单只公开了 `.`，需要承诺公开子路径时，再显式声明例如 `"./price"`。如果某个包同时为两种格式提供实现，还要考虑它们是否会各自初始化一份状态。无状态的价格函数能让本实验专注于入口选择。
+
+## 在生成产物前删掉未使用的导出
+
+在 `consumer/` 下新建下面的入口。这里用安装产物的相对路径，把包名解析留给上一节，方便只看打包器如何处理 ESM。实际工程可用构建工具的包解析功能。
+
+```js title="bundle-entry.mjs"
+import { formatPrice } from "./node_modules/price-demo/price.mjs";
+
+console.log(formatPrice(1250));
+```
+
+下面用 Rollup 4 运行实验。初次执行时，`npx` 需要从 npm 获取 Rollup。
+
+```sh
+npx --yes rollup@4 bundle-entry.mjs --format es --file bundle.mjs
+node bundle.mjs
+cat bundle.mjs
+```
+
+执行产物仍输出 `¥12.50`。打开文件，可以看到格式化函数和调用，找不到 `DEBUG_PRICE_REPORT`。打包器从静态导入知道消费者只需要 `formatPrice`，并能移除未使用且移除后不会改变行为的代码。这叫 **tree shaking**。如果模块顶层注册了监听器或修改了全局对象，打包器还要判断移除这些动作是否会改变程序。
+
+## 需要时才加载价格模块
+
+另存一份入口，用动态 `import()` 让这个依赖成为一个可以单独加载的文件。
+
+```js title="split-entry.mjs"
+export async function showPrice(cents) {
+  const { formatPrice } = await import("./node_modules/price-demo/price.mjs");
+  return formatPrice(cents);
+}
+```
+
+```sh
+npx --yes rollup@4 split-entry.mjs --format es --dir dist \
+  --entryFileNames '[name].mjs' --chunkFileNames '[name]-[hash].mjs'
+node --input-type=module -e 'const { showPrice } = await import("./dist/split-entry.mjs"); console.log(await showPrice(1250))'
+ls dist
+```
+
+这次会生成 `split-entry.mjs` 和一个带哈希的 `price-*.mjs`，执行仍输出 `¥12.50`。打开入口产物，可以看到保留下来的动态 `import()` 指向另一个文件。Web 应用可以把类似的函数放到用户打开价格详情时执行，让浏览器在那时请求对应的产物。这叫**代码分割**（code splitting）。上一节的 tree shaking 会移除用不到的代码，这里的代码分割把需要的代码安排到后续加载。
+
+如果同一项改动碰到几个问题，可以按观察到的现象查：
+
+- **导入包时选错文件**，用 `npm pack` 生成压缩包，再在消费者目录对照 `import.meta.resolve()` 和 `require.resolve()`。
+- **包存在，但子路径报错**，查安装包里的 `exports` 是否公开那个路径。
+- **产物比预期大或加载太早**，打开产物检查代码是否还在，再通过浏览器网络面板看文件什么时候请求。
+
+## 延伸阅读
+
+- [Node.js：包的入口](https://nodejs.org/api/packages.html#package-entry-points)（英文）解释包根入口、子路径和条件入口。
+- [npm pack 官方文档](https://docs.npmjs.com/cli/commands/npm-pack)（英文）说明如何生成实际安装用的压缩包。
+- [Rollup：Tree Shaking](https://rollupjs.org/introduction/#tree-shaking) · [Rollup：Code Splitting](https://rollupjs.org/tutorial/#code-splitting)（英文）解释如何观察生成文件。
+
+[上一篇：同一份价格配置，什么时候读到新值](/chapter-04/javascript-modules-guide-mechanics) · [专题目录](/chapter-04/javascript-modules-guide) · [回到 §4.3 模块系统](/chapter-04/modules)

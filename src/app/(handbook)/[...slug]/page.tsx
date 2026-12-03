@@ -133,37 +133,41 @@ export default async function HandbookPage({ params }: PageProps) {
       )}
       <HeadingAnchor />
 
-      <nav
-        aria-label="章节导航"
-        className="not-prose mt-16 flex flex-col gap-3 border-t border-[var(--color-border)] pt-6 sm:grid sm:grid-cols-2 sm:gap-4"
-      >
-        {prev ? (
-          <Link
-            href={prev.url}
-            className="group rounded-lg border border-[var(--color-border)] p-4 transition-colors hover:bg-[var(--color-bg-elevated)]"
-          >
-            <p className="text-xs text-fg-muted">← 上一节</p>
-            <p className="mt-1 font-medium group-hover:text-[var(--color-accent)]">
-              {prev.frontmatter.title}
-            </p>
-          </Link>
-        ) : (
-          <span className="hidden sm:block" />
-        )}
-        {next ? (
-          <Link
-            href={next.url}
-            className="group rounded-lg border border-[var(--color-border)] p-4 transition-colors hover:bg-[var(--color-bg-elevated)] sm:text-right"
-          >
-            <p className="text-xs text-fg-muted">下一节 →</p>
-            <p className="mt-1 font-medium group-hover:text-[var(--color-accent)]">
-              {next.frontmatter.title}
-            </p>
-          </Link>
-        ) : (
-          <span className="hidden sm:block" />
-        )}
-      </nav>
+      {(prev || next) && (
+        <nav
+          aria-label="相邻章节"
+          className="not-prose mt-16 flex flex-col gap-3 border-t border-[var(--color-border)] pt-6 sm:grid sm:grid-cols-2 sm:gap-4"
+        >
+          {prev ? (
+            <Link
+              href={prev.url}
+              prefetch={false}
+              className="group rounded-lg border border-[var(--color-border)] p-4 transition-colors hover:bg-[var(--color-bg-elevated)]"
+            >
+              <p className="text-xs text-fg-muted">← 上一节</p>
+              <p className="mt-1 font-medium group-hover:text-[var(--color-accent)]">
+                {prev.frontmatter.title}
+              </p>
+            </Link>
+          ) : (
+            <span className="hidden sm:block" />
+          )}
+          {next ? (
+            <Link
+              href={next.url}
+              prefetch={false}
+              className="group rounded-lg border border-[var(--color-border)] p-4 transition-colors hover:bg-[var(--color-bg-elevated)] sm:text-right"
+            >
+              <p className="text-xs text-fg-muted">下一节 →</p>
+              <p className="mt-1 font-medium group-hover:text-[var(--color-accent)]">
+                {next.frontmatter.title}
+              </p>
+            </Link>
+          ) : (
+            <span className="hidden sm:block" />
+          )}
+        </nav>
+      )}
     </article>
   );
 }

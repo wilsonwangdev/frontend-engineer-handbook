@@ -1,0 +1,104 @@
+---
+title: 从两个脚本到 ES 模块
+chapter: 4
+section: 8
+description: 在浏览器里复现脚本顺序问题，理解 CommonJS、AMD 与 ESM 各自解决了什么。
+tier: understand
+prerequisites:
+  - /chapter-04/javascript-modules-guide
+---
+
+同一个页面有两个文件，一个负责格式化价格，一个负责把结果显示出来。两个文件都下载成功，价格为什么还是没有显示？先复现这个问题，再看模块系统帮我们接管了哪些工作。
+
+## 调换两个脚本的顺序
+
+在同一个目录存下这三个文件。页面通过 `window` 上的全局函数交换数据。
+
+```html title="index.html"
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>价格示例</title>
+  </head>
+  <body>
+    <main>
+      <h1>价格示例</h1>
+      <output id="price" aria-label="格式化后的价格"></output>
+    </main>
+    <script src="./price.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
+```
+
+```js title="price.js"
+window.formatPrice = function (cents) {
+  return "¥" + (cents / 100).toFixed(2);
+};
+```
+
+```js title="app.js"
+document.querySelector("#price").textContent = window.formatPrice(1250);
+```
+
+在这个目录用 `python3 -m http.server 8080` 启动静态服务，然后打开 `http://localhost:8080/`。页面显示 `¥12.50`。把两个 `<script>` 对调后刷新，浏览器会先执行 `app.js`，这时 `window.formatPrice` 还没定义。控制台会看到 `TypeError`，价格区域保持空白。
+
+给各个脚本套一层立即执行函数（IIFE）可以把中间变量藏在函数里，减少全局命名冲突。示例中的调用关系仍要靠页面作者记住，因为 `app.js` 自己没有声明它需要哪个文件。文件多了以后，改一处脚本顺序可能让另一个功能失效。
+
+## CommonJS 和 AMD 把依赖写进文件
+
+在 Node.js 里，CommonJS 可以把这一对文件改写成下面的样子。另存为 `price.cjs` 和 `app.cjs`，执行 `node app.cjs` 会打印 `¥12.50`。
+
+```js title="price.cjs"
+function formatPrice(cents) {
+  return "¥" + (cents / 100).toFixed(2);
+}
+module.exports = { formatPrice };
+```
+
+```js title="app.cjs"
+const { formatPrice } = require("./price.cjs");
+console.log(formatPrice(1250));
+```
+
+执行到 `require()` 时，Node.js 找到并执行被依赖的文件，再把 `module.exports` 交给调用方。调用方从下一行开始就能使用返回值。这个同步调用模型适合 Node.js 的本地加载场景。
+
+浏览器可能需要从网络请求文件。AMD（异步模块定义）把依赖列在数组里，像 RequireJS 这样的加载器把依赖准备好之后，再调用模块的回调。例如消费者可以写成 `require(["./price"], function (price) { /* 使用 price */ })`。依赖先写明，调用时机由加载器安排。
+
+CommonJS 与 AMD 回答的是两个环境下的实际问题。Node.js 采用了 CommonJS。浏览器端曾广泛使用 AMD 等方案。两者有重叠时期，标准化也与这些方案并行推进。
+
+## 用浏览器原生模块重做页面
+
+把 HTML 末尾的两个脚本标签换成下面这一行。然后新增两个 `.mjs` 文件，继续使用同一个静态服务。
+
+```html
+<script type="module" src="./app.mjs"></script>
+```
+
+```js title="price.mjs"
+export function formatPrice(cents) {
+  return "¥" + (cents / 100).toFixed(2);
+}
+```
+
+```js title="app.mjs"
+import { formatPrice } from "./price.mjs";
+document.querySelector("#price").textContent = formatPrice(1250);
+```
+
+刷新后仍然显示 `¥12.50`。在开发者工具的网络面板里，可以看到 HTML 提供入口 `app.mjs`，浏览器从它的 `import` 发现并请求 `price.mjs`。删掉 `price.mjs` 再刷新，会看到这个请求失败，入口也就无法正常执行。
+
+ESM 是 ES2015 标准定义的模块格式。顶层静态 `import` 让工具能在运行入口的业务逻辑前读取依赖关系。浏览器如何发请求、Node.js 如何定位文件，由各自的运行环境处理。同一份 `price.mjs` 可以分别被两者使用，因为价格计算本身没有访问 DOM 或文件系统。
+
+TC39 的标准化过程保留了分析依赖图、处理相互引用等目标，也考虑了当时常见的 CommonJS 单值导出，用 `export default` 提供对应写法。语法为什么不同，可以从这些设计选择往回看。
+
+## 延伸阅读
+
+- [Allen Wirfs-Brock 与 Brendan Eich，JavaScript: The First 20 Years，§19.2](https://wirfs-brock.com/allen/jshopl.pdf#page=76)（英文）记录 CommonJS 和 Node.js 的起点。
+- [同一论文 §21.3.4 模块设计](https://wirfs-brock.com/allen/jshopl.pdf#page=119)（英文）记录 TC39 如何确定静态链接和默认导出。
+- [AMD 规范](https://github.com/amdjs/amdjs-api/blob/master/AMD.md)（英文）描述依赖列表和工厂函数。
+- [MDN JavaScript 模块指南](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Guide/Modules)说明如何在浏览器加载示例。
+
+[专题目录](/chapter-04/javascript-modules-guide) · [下一篇：CommonJS 的导出形状与 ESM 互操作](/chapter-04/javascript-modules-guide-interop)

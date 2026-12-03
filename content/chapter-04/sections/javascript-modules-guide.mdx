@@ -1,0 +1,33 @@
+---
+title: JavaScript 模块化专题
+chapter: 4
+section: 7
+description: 用同一个价格格式化示例，走过模块演进、运行机制与 npm 发包。
+tier: understand
+prerequisites:
+  - /chapter-04/modules
+---
+
+一个 React 应用从 Vite 4 升到 Vite 8，构建成功，浏览器加载代码高亮组件时却报错。组件通过 CommonJS 取得 `highlight.js`，页面又依赖 CDN 提供这份模块。排查时要同时看包发布了什么、打包器生成了什么，以及浏览器最终请求了什么。
+
+[专题第二篇](/chapter-04/javascript-modules-guide-interop)沿这条真实故障链排查。其余的价格格式化示例用于单独观察脚本顺序、实时绑定和包入口，跑完以后能把这些机制放回同一张依赖图。
+
+## 专题目录
+
+1. [从两个脚本到 ES 模块](/chapter-04/javascript-modules-guide-history)\
+   调换两个 `<script>` 的顺序，看看价格为什么没有显示。再看 CommonJS、AMD 和 ESM 分别从哪里取得依赖。
+2. [CommonJS 的导出形状与 ESM 互操作](/chapter-04/javascript-modules-guide-interop)\
+   从 Vite 升级后的代码高亮故障出发，对照 CDN 外置、`require()`、`default` 和命名空间。
+3. [同一份价格配置，什么时候读到新值](/chapter-04/javascript-modules-guide-mechanics)\
+   实测对象属性、ESM 实时绑定和循环依赖。最后只给依赖加一行 `await`，观察为什么加载方式要变。
+4. [从本地导入到 npm 包与打包产物](/chapter-04/javascript-modules-guide-packaging)\
+   用本地 tarball 检查谁能打开包的哪个入口，再用 Rollup 观察未使用代码和按需加载的文件。
+
+## 从手头的问题开始
+
+- **页面有脚本却不显示结果**，先看[第一篇](/chapter-04/javascript-modules-guide-history)的脚本顺序和浏览器请求。
+- **升级打包器后构建成功，浏览器却报错**，先看[第二篇](/chapter-04/javascript-modules-guide-interop)的 CDN 外置案例。
+- **改了导出值，另一个文件还是旧值**，先看[第三篇](/chapter-04/javascript-modules-guide-mechanics)里的输出和依赖环。
+- **源码测试能通过，装包后报错**，先看[第四篇](/chapter-04/javascript-modules-guide-packaging)的 tarball 验证。
+
+运行示例需要现代浏览器、Node.js 和终端。每篇给出所需文件和预期结果。想先查语法和常见报错，可以回到[§4.3 模块系统](/chapter-04/modules)。

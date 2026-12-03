@@ -15,6 +15,8 @@ paths:
 
 §4.1 讲了语言核心，§4.2 讲了异步模型。这一节讲"代码怎么拆成文件"——**模块是工程化的基础单位**。没有模块，就没有 npm / 打包 / tree-shaking / 依赖分析。
 
+想系统阅读模块演进、运行机制和包入口，可以从 [JavaScript 模块化专题](/chapter-04/javascript-modules-guide)开始。升级打包器后遇到外置依赖的运行时报错，可直接看 [Vite 与代码高亮案例](/chapter-04/javascript-modules-guide-interop)。
+
 **本节核心论点**：
 
 1. **ESM 是唯一现代标准**——CommonJS（`require` / `module.exports`）是 Node.js 历史遗留，浏览器不支持
@@ -117,7 +119,7 @@ console.log(math.add(1, 2));
 
 **何时不用**：
 
-- 会把整个模块导入，tree-shaking 难优化——优先按需导入
+- 将整个命名空间对象传给其他代码，或者用运行时才知道的名字取属性，可能让打包器保留更多导出。使用 `lib.formatPrice` 这种固定属性名时，能否移除其余导出要以实际产物为准。
 
 ### 1.3 转发导出（re-export）
 
@@ -164,15 +166,15 @@ CommonJS（Node.js 历史方案）和 ESM（标准方案）有四个根本差异
 
 ### 2.1 四个核心差异
 
-| 维度                 | CommonJS（旧）                       | ESM（新）                           |
-| -------------------- | ------------------------------------ | ----------------------------------- |
-| **导入语法**         | `const x = require('./mod')`         | `import x from './mod.js'`          |
-| **导出语法**         | `module.exports = ...` / `exports.x` | `export default` / `export const x` |
-| **加载时机**         | 运行时（动态）                       | 编译期（静态）                      |
-| **导入位置**         | 任何地方（条件 require）             | 必须顶层（少数例外：动态 import）   |
-| **导入是值还是引用** | 值（拷贝）                           | 引用（绑定）                        |
-| **tree-shaking**     | 难（动态依赖无法分析）               | 易（静态依赖可分析）                |
-| **浏览器支持**       | 否                                   | 是（2018+ 全支持）                  |
+| 维度             | CommonJS（旧）                             | ESM（新）                           |
+| ---------------- | ------------------------------------------ | ----------------------------------- |
+| **导入语法**     | `const x = require('./mod')`               | `import x from './mod.js'`          |
+| **导出语法**     | `module.exports = ...` / `exports.x`       | `export default` / `export const x` |
+| **加载时机**     | 运行时（动态）                             | 编译期（静态）                      |
+| **导入位置**     | 任何地方（条件 require）                   | 必须顶层（少数例外：动态 import）   |
+| **怎么读导出**   | `require()` 返回 `module.exports` 的当前值 | 静态导入实时读取导出绑定            |
+| **tree-shaking** | 难（动态依赖无法分析）                     | 易（静态依赖可分析）                |
+| **浏览器支持**   | 否                                         | 是（2018+ 全支持）                  |
 
 ### 2.2 静态 vs 动态：核心差异
 
@@ -204,23 +206,24 @@ if (process.env.NODE_ENV === "development") {
 - 静态 import → 工具能在打包前完整分析依赖图 → 能 tree-shake、能打包成单文件
 - 动态 require → 工具必须保留所有可能的依赖 → bundle 大、无法 tree-shake
 
-### 2.3 引用 vs 拷贝
+### 2.3 导出对象与实时绑定
 
-**CommonJS 导入是值的拷贝**：
+**CommonJS 返回的导出对象可以共享**。解构一个属性时，本地变量会记住那一次读取的值。
+
+`const { label } = require("./label.cjs")` 里，`require()` 返回 `module.exports`，花括号使用的是 ES2015 对象解构。文件里的 `exports` 起初指向同一个导出对象，重新赋值 `module.exports` 后要在新导出上写属性。完整对照见[CommonJS 的导出形状与 ESM 互操作](/chapter-04/javascript-modules-guide-interop)。
 
 ```js
 // counter.js (CommonJS)
-let count = 0;
-function increment() {
-  count++;
-}
-module.exports = { count, increment };
+exports.count = 0;
+exports.increment = function () {
+  exports.count++;
+};
 
 // app.js (CommonJS)
-const { count, increment } = require("./counter");
-console.log(count); // 0
-increment();
-console.log(count); // 0 —— 仍是 0！(只是初始值的拷贝)
+const counter = require("./counter");
+const { count } = counter;
+counter.increment();
+console.log(count, counter.count); // 0 1
 ```
 
 **ESM 导入是引用绑定**：
@@ -242,7 +245,7 @@ console.log(count); // 1 —— 实时反映！(导入的是 binding，不是值
 **实战影响**：
 
 - ESM 让"模块状态"能跨文件共享（如 store / config）
-- CommonJS 需要导出函数 getter 才能拿到最新值
+- CommonJS 消费者可以在需要时读取对象属性，或调用模块提供的读取函数
 
 ### 2.4 兼容性现状
 
@@ -436,9 +439,11 @@ import legacyLib from "old-commonjs-package";
 const { someExport } = legacyLib; // 取属性
 ```
 
+在 Node.js 原生 ESM 中，`import * as legacyNs from "old-commonjs-package"` 得到模块命名空间，`legacyNs.default` 指向 `module.exports`。`legacyNs.someExport` 则取决于 Node.js 能否从 CommonJS 源码推断出该名字。通过 Babel 或 TypeScript 转译后，默认导入还可能经过帮助函数。排查差异时，从消费者目录核对实际加载的文件和构建产物。
+
 #### CommonJS 导入 ESM
 
-CommonJS 的 `require()` **不能同步加载 ESM**——只能用动态 import：
+CommonJS 可以使用动态 `import()` 加载 ESM。支持 `require(esm)` 的 Node.js 版本也能同步加载整个依赖图都没有顶层 `await` 的 ESM。
 
 ```js
 // CommonJS 文件
@@ -446,12 +451,9 @@ async function loadESM() {
   const { sum } = await import("./esm-module.mjs");
   return sum;
 }
-
-// ❌ 反例
-const { sum } = require("./esm-module.mjs"); // ERR_REQUIRE_ESM
 ```
 
-> Node.js 22+ 支持有限的 `require(esm)`（同步加载 ESM），但有约束（如不能含顶层 await）。**新代码不依赖这个特性**——直接用 ESM 项目。
+> 版本与同步加载条件见 [Node.js 官方文档](https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require)，可运行的对照见[实时绑定、循环依赖与顶层 await](/chapter-04/javascript-modules-guide-mechanics)。
 
 ### 4.4 常见报错
 
@@ -855,11 +857,11 @@ import { add } from "./mod.js";
 import add from "./mod.js"; // undefined
 ```
 
-### 9.4 CommonJS 不能 require ESM
+### 9.4 CommonJS 同步加载 ESM 失败
 
-**症状**：CommonJS 文件 `require('./esm-mod.mjs')`，报 `ERR_REQUIRE_ESM`。
+**症状**：`require('./esm-mod.mjs')` 报 `ERR_REQUIRE_ESM` 或 `ERR_REQUIRE_ASYNC_MODULE`。
 
-**原因**：CommonJS 是同步的，ESM 是异步的——`require()` 不支持加载 ESM。
+**原因**：先确认 Node.js 版本是否支持 `require(esm)`。支持的版本遇到 `ERR_REQUIRE_ASYNC_MODULE` 时，检查该模块和它的依赖有没有顶层 `await`。
 
 **修复**：
 
@@ -870,8 +872,6 @@ async function load() {
   return sum;
 }
 ```
-
-> Node.js 22+ 有限支持 `require(esm)`，但有约束。**最佳方案是把整个项目升级到 ESM**。
 
 ### 9.5 桶文件破坏 tree-shaking
 
@@ -995,7 +995,7 @@ console.log(count); // 1 —— 不是 0，因为 a.js 已经增加过
 
 ### ESM vs CommonJS
 
-- [ ] 列出两者四个核心差异（语法 / 时机 / 引用 vs 拷贝 / tree-shaking）
+- [ ] 列出两者四个核心差异（语法 / 时机 / 导出对象与实时绑定 / tree-shaking）
 - [ ] 解释为什么 ESM 是浏览器和现代 Node.js 的标准
 - [ ] 知道何时仍可能需要 CommonJS（维护老项目）
 
@@ -1036,7 +1036,7 @@ console.log(count); // 1 —— 不是 0，因为 a.js 已经增加过
 - [MDN: import](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Statements/import) — import 语法详解
 - [MDN: 动态 import](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Operators/import) — 动态 import 表达式
 - [V8 Blog: JavaScript modules](https://v8.dev/features/modules) **（英文）** — V8 团队对 ES 模块语义、加载、live binding 的权威讲解，理解 ESM 内部行为的最佳起点
-- [Jake Archibald: ES modules: A cartoon deep-dive](https://jakearchibald.com/2017/es-modules-in-browsers/) **（英文）** — Google Chrome 工程师写的 ESM 加载机制详解，含浏览器实现细节
+- [Mozilla Hacks: Lin Clark, ES modules: A cartoon deep-dive](https://hacks.mozilla.org/2018/03/es-modules-a-cartoon-deep-dive/) **（英文）** — 用图解说明模块加载、实例化与求值。
 - [Node.js: ECMAScript 模块](https://nodejs.org/api/esm.html) **（英文）** — Node.js 对 ESM 支持的官方说明
 - [Node.js: 包入口配置](https://nodejs.org/api/packages.html) **（英文）** — `package.json` 的 `"type"` / `"exports"` / `"imports"` 字段详解
 - [webpack: Tree Shaking](https://webpack.js.org/guides/tree-shaking/) **（英文）** — tree-shaking 权威指南
