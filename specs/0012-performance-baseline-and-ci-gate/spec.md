@@ -166,7 +166,7 @@ date: 2026-05-21
   Chrome 团队官方维护
 - [Vercel Speed Insights](https://vercel.com/docs/speed-insights) — 运行时
   观测，已接入
-- [WebPageTest](https://www.webpagetest.org/) — 更细的多地区 / 多设备测试
+- [WebPageTest](https://github.com/catchpoint/WebPageTest) — 更细的多地区 / 多设备测试
 
 ### 触发本 SPEC 的会话
 

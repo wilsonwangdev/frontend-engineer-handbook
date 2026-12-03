@@ -20,7 +20,7 @@ HTML / CSS / 现代布局（6 节）已完整上线，含 4 个章节内嵌的�
 现状：
 
 - GitHub: https://github.com/wilsonwangdev/frontend-engineer-handbook
-- Live: https://frontend-engineer-handbook.vercel.app/
+- Live: https://fe.wilsonhandbook.online/
 
 ---
 
@@ -150,7 +150,7 @@ GitHub Release 标题的事件。commit 粒度详情查 `git log`。
   决策基线落齐 + MADR v4 对标
 - **2026-05-20 首次公开可访问版本（[v0.1.0](https://github.com/wilsonwangdev/frontend-engineer-handbook/releases/tag/v0.1.0)）** ·
   GitHub 仓库 + Vercel 部署 + Analytics 接入；
-  live: https://frontend-engineer-handbook.vercel.app/ ；
+  live: https://fe.wilsonhandbook.online/ ；
   SPEC-0009 落地发布规则（M1 完成）
 - **2026-05-21 第 2 章 Web 平台基石上线** · 6 节齐全（HTTP / URL /
   渲染 / 事件循环 / 存储 / 安全），首次落地 SPEC-0013 设计判断暗线

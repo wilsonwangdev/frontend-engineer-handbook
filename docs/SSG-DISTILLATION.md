@@ -34,8 +34,8 @@
     自写脚本（重复造轮子）
   - 触发场景：2026-05-21 写第 2 章撞到 web.dev/articles/deeplinks 已 404，
     靠 agent 逐链查不可持续——需要工程化兜底
-  - 落地：`pnpm links` 本地、每周一 09:30 UTC CI 巡检发 issue（不卡 PR）；
-    [lychee.toml](../lychee.toml) 跳示例域名 + 429 视为通过
+  - 落地：`pnpm links` 本地巡检，线上更新后可手动运行 [Links 工作流](DEPLOY.md#步骤-5可选github-actions-触发)。
+    [lychee.toml](../lychee.toml) 把站内绝对路径映射到正式域名，仓库相对链接仍检查文件。
 
 - **代码块高亮**：[rehype-pretty-code](https://rehype-pretty.pages.dev/) +
   [Shiki](https://shiki.style/)（2026-05-22 引入）

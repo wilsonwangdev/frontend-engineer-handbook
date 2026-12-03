@@ -73,33 +73,36 @@ async function main() {
 
   const files = await collectFiles(target);
   if (files.length === 0) {
-    console.log("No .mdx files found");
+    process.stdout.write("No .mdx files found\n");
     return;
   }
 
   const allUrls = new Map();
-  for (const file of files) {
-    const text = await readFile(file, "utf-8");
+  const sources = await Promise.all(files.map((file) => readFile(file, "utf-8")));
+  for (const [index, file] of files.entries()) {
+    const text = sources[index];
     const urls = extractUrls(text);
     for (const url of urls) allUrls.set(url, file);
   }
 
-  console.log(`Checking ${allUrls.size} unique URLs...`);
+  process.stdout.write(`Checking ${allUrls.size} unique URLs...\n`);
   const results = [];
   for (const [url, file] of allUrls) {
+    // CLI calls stay serial to limit concurrent requests to the search provider.
+    // eslint-disable-next-line no-await-in-loop
     const r = await checkUrl(url);
     results.push({ ...r, file });
-    if (!r.ok) console.log(`  ❌ ${url} (${file})`);
-    else console.log(`  ✅ ${url}`);
+    if (!r.ok) process.stdout.write(`  ❌ ${url} (${file})\n`);
+    else process.stdout.write(`  ✅ ${url}\n`);
   }
 
   const failed = results.filter((r) => !r.ok);
   if (failed.length > 0) {
-    console.log(`\n${failed.length} URLs may be broken. Verify manually:`);
-    for (const r of failed) console.log(`  ${r.url}`);
+    process.stdout.write(`\n${failed.length} URLs may be broken. Verify manually:\n`);
+    for (const r of failed) process.stdout.write(`  ${r.url}\n`);
     process.exit(1);
   }
-  console.log("\nAll links verified.");
+  process.stdout.write("\nAll links verified.\n");
 }
 
 main().catch((err) => {

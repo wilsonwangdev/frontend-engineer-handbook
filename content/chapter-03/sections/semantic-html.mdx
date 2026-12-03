@@ -72,13 +72,13 @@ WHO 在 [《World Report on Disability》](https://www.who.int/teams/noncommunic
 
 a11y 不是道德义务——三个维度都站得住脚：
 
-| 维度        | 具体价值                                                                                                                                                    |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **法律**    | 欧盟 EAA（2024 生效，B2C 强制）、美国 ADA Title III（适用商业网站，每年数千起诉讼）、中国 GB/T 37668（推荐性，政府采购越来越多写入要求）                    |
-| **商业**    | 英国 [Click-Away Pound 报告](https://www.clickawaypound.com/) **（英文）** 估算：英国残障用户每年因网站不可用流失 **£17.1B / 年**；这是企业能直接捡回的市场 |
-| **SEO**     | 语义化 HTML 是 Google / Bing / 百度爬虫理解页面结构的同一套信号——做 a11y = 同时做 SEO                                                                       |
-| **AI 友好** | 大模型读 HTML 的方式越来越贴近屏幕阅读器（landmark / heading 跳转、alt / label 关联）——做 a11y 也在为 LLM 抓取做适配                                        |
-| **用户**    | 16% 显性 + 大量临时 / 情境用户能用你的产品                                                                                                                  |
+| 维度        | 具体价值                                                                                                                                                                                       |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **法律**    | 欧盟 EAA（2024 生效，B2C 强制）、美国 ADA Title III（适用商业网站，每年数千起诉讼）、中国 GB/T 37668（推荐性，政府采购越来越多写入要求）                                                       |
+| **商业**    | 英国 [Click-Away Pound 报告](https://www.clickawaypound.com/downloads/cap19final0502.pdf#page=6) **（英文）** 估算：英国残障用户每年因网站不可用流失 **£17.1B / 年**；这是企业能直接捡回的市场 |
+| **SEO**     | 语义化 HTML 是 Google / Bing / 百度爬虫理解页面结构的同一套信号——做 a11y = 同时做 SEO                                                                                                          |
+| **AI 友好** | 大模型读 HTML 的方式越来越贴近屏幕阅读器（landmark / heading 跳转、alt / label 关联）——做 a11y 也在为 LLM 抓取做适配                                                                           |
+| **用户**    | 16% 显性 + 大量临时 / 情境用户能用你的产品                                                                                                                                                     |
 
 ### 0.3 业界标杆：a11y 是怎么被推行起来的
 
@@ -129,7 +129,7 @@ DNA。值得新人知道的几条线：
 | 2014 | [WAI-ARIA 1.0 发布](https://www.w3.org/TR/wai-aria-1.0/)                                                                                                                                                                        | 给"必须用 div 自造组件"的场景一套补丁机制；同时也开了"补丁滥用"的口子           |
 | 2018 | [WCAG 2.1 发布](https://www.w3.org/TR/WCAG21/)                                                                                                                                                                                  | 补移动端 + 低视力 + 认知障碍场景                                                |
 | 2018 | [欧盟 EN 301 549 强制](https://en.wikipedia.org/wiki/EN_301_549)                                                                                                                                                                | 公共部门网站必须达 WCAG 2.1 AA；**a11y 第一次有法律牙齿**                       |
-| 2019 | [GB/T 37668-2019 发布](http://c.gb688.cn/bzgk/gb/showGb?type=online&hcno=8FCF59DA1D3E83AAFD92D75D75DE6DA3) **（需代理）**                                                                                                       | 中国"信息技术 互联网内容无障碍可访问性技术要求与测试方法"——国标对齐 WCAG 2.0 AA |
+| 2019 | [GB/T 37668-2019 发布](https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=8FCF59DA1D3E83AAFD92D75D75DE6DA3)                                                                                                                    | 中国"信息技术 互联网内容无障碍可访问性技术要求与测试方法"——国标对齐 WCAG 2.0 AA |
 | 2023 | [WCAG 2.2 发布](https://www.w3.org/TR/WCAG22/)                                                                                                                                                                                  | 加 9 条新成功标准；焦点遮挡 / 拖拽替代 / 一致帮助等                             |
 | 2024 | [欧盟 EAA 生效](https://commission.europa.eu/strategy-and-policy/policies/justice-and-fundamental-rights/disability/union-equality-strategy-rights-persons-disabilities-2021-2030/european-accessibility-act_en) **（需代理）** | **私营 B2C 也强制**——电商、支付、媒体一律要 AA；不合规会被罚                    |
 | 2025 | [State of HTML 2024 报告](https://2024.stateofhtml.com/zh-Hans/)                                                                                                                                                                | a11y 进入开发者日常关注 Top 5；自动化工具（axe / Lighthouse）渗透率 > 60%       |
@@ -985,7 +985,7 @@ WCAG AA 要求正文对比度 ≥ 4.5:1。**英文字体可以靠 weight 400 还
 - 打开后焦点落在第一项，关闭后回到触发按钮
 
 **别自己写**——直接用 [Radix UI · Dropdown Menu](https://www.radix-ui.com/primitives/docs/components/dropdown-menu) **（英文）** 或
-[React Aria · Combobox](https://react-aria.adobe.com/Combobox) **（英文）**，
+[React Aria · ComboBox](https://react-aria.adobe.com/ComboBox) **（英文）**，
 完整 APG 实现 + 经过 Deque 审计。
 
 ### 翻车 2：模态遮罩没焦点陷阱

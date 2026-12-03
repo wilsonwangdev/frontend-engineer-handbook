@@ -61,6 +61,9 @@ gh repo create wilsonwangdev/frontend-engineer-handbook \
 如果 e2e 在 CI 失败：先看 Playwright 报告 artifacts，按 SPEC-0005 测试
 策略章节评估是否需要先合并 e2e 重构 PR。
 
+正式域名确认已更新后，可到 GitHub **Actions → Links → Run workflow**，选择
+`main` 手动巡检。结果见工作流摘要，巡检会更新当前的失效链接报告，通过时关闭它。
+
 ## 步骤 6：开启反馈循环
 
 发布后建议：

@@ -68,8 +68,9 @@ ROADMAP 里程碑段新增一行 → 触发一次 `gh release create`。
 
 ### 发布前置条件（每次 `gh release create` 前必过）
 
-1. ✅ **CI 绿**：`gh run list --branch main --limit 1` 状态 = `completed/success`
-2. ✅ **公网可访问**：`curl -fsS https://frontend-engineer-handbook.vercel.app/ -o /dev/null` 返回 200
+1. ✅ **CI 绿**：`gh run list --workflow ci.yml --branch main --commit <发布提交的 SHA> --limit 1`
+   返回 `completed/success`
+2. ✅ **公网可访问**：`curl -fsS https://fe.wilsonhandbook.online/ -o /dev/null` 返回 200
 3. ✅ **本地构建绿**：`pnpm build` 零警告
 4. ✅ **目标 commit 已 push 到 origin/main**
 5. ✅ **里程碑条目已写入 ROADMAP 里程碑段**

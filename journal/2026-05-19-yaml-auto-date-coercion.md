@@ -24,7 +24,7 @@ Error [ZodError]: [
 ## Root cause
 
 YAML 1.1 / 1.2 规范允许将 `YYYY-MM-DD` 形式的标量**自动识别为 Timestamp 类型**。
-[gray-matter](https://www.npmjs.com/package/gray-matter) 默认行为遵循这条规则，
+[gray-matter](https://github.com/jonschlinkert/gray-matter) 默认行为遵循这条规则，
 把 `2026-05-19`（没引号）解析为 JavaScript `Date` 对象。
 
 要让它保持字符串，必须显式加引号：`lastVerified: "2026-05-19"`——但这违反

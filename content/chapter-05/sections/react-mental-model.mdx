@@ -233,7 +233,7 @@ function UserProfile({ userId }) {
 | `[]`（空数组） | 只在组件首次渲染后执行一次（"挂载时"） |
 | 不传第二个参数 | 每次渲染后都执行（基本不要这样写）     |
 
-> **最常见的 bug**：忘记把依赖加进数组——你的 effect 读到了旧的闭包值。React 官方推荐用 [`eslint-plugin-react-hooks`](https://www.npmjs.com/package/eslint-plugin-react-hooks) 的 `exhaustive-deps` 规则自动检查——**永远不要手动禁这个规则**。
+> **最常见的 bug**：忘记把依赖加进数组——你的 effect 读到了旧的闭包值。React 官方推荐用 `eslint-plugin-react-hooks` 的 [`exhaustive-deps` 规则](https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps)自动检查——**永远不要手动禁这个规则**。
 
 ### 3.3 清理函数：你借了什么要还什么
 

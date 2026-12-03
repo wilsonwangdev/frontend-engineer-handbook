@@ -21,9 +21,8 @@ date: 2026-05-20
 
 两次都是用户追问才暴露。根因相同——AGENTS.md 已有规则（§4 原子提交、
 §7 借用优先）是**声明式**的（"应该 / 不应该"），但 agent 写代码时不会
-主动触发这些声明。Karpathy 的 65 行
-[CLAUDE.md](https://reposquare.com/91k-stars-the-claude-md-file-that-fixes-ai-coding/)
-4 条原则之所以有效，是因为它们把规则降级为**反射性问句**——动手前必
+主动触发这些声明。[基于 Karpathy 建议整理的 CLAUDE.md](https://github.com/multica-ai/andrej-karpathy-skills)
+列出的 4 条原则之所以有效，是因为它们把规则降级为**反射性问句**——动手前必
 回答的具体问题，而不是事后对照的检查表。
 
 本项目当前缺一份这样的反射性清单。本 SPEC 立此清单，并明确实施层级
@@ -258,8 +257,8 @@ R5 防 harness 文档膨胀拖慢 agent；R7 防模型档位错配在每个 turn
 
 ### 引用
 
-- Karpathy 4 条原则原版（[reposquare 详解](https://reposquare.com/91k-stars-the-claude-md-file-that-fixes-ai-coding/)、
-  [Karpathy gist](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)）
+- [根据 Karpathy 建议整理的四条原则](https://github.com/multica-ai/andrej-karpathy-skills)、
+  [Karpathy 的原始建议](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)
 - 社区扩展 skill [karpathy-guidelines](https://explainx.ai/skills/unknown/karpathy-guidelines/karpathy-guidelines)
   （未来若引入第三方 skill 优先评估这一版）
 

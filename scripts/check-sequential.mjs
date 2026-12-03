@@ -5,7 +5,8 @@
  * 第 4 章和第 5 章 sequential 重叠的问题。
  */
 
-import { readdir, readFile } from "node:fs/promises";
+import { readdirSync, readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import matter from "gray-matter";
@@ -13,9 +14,9 @@ import matter from "gray-matter";
 const REPO_ROOT = resolve(fileURLToPath(import.meta.url), "../..");
 const CONTENT_DIR = resolve(REPO_ROOT, "content");
 
-async function collectFiles() {
+function collectFiles() {
   const entries = [];
-  const chapterDirs = (await readdir(CONTENT_DIR, { withFileTypes: true })).filter(
+  const chapterDirs = readdirSync(CONTENT_DIR, { withFileTypes: true }).filter(
     (e) => e.isDirectory() && e.name.startsWith("chapter-"),
   );
 
@@ -23,7 +24,7 @@ async function collectFiles() {
     const chapterDir = join(CONTENT_DIR, dir.name);
     const indexPath = join(chapterDir, "index.mdx");
     try {
-      const raw = await readFile(indexPath, "utf-8");
+      const raw = readFileSync(indexPath, "utf-8");
       const seq = matter(raw).data.paths?.sequential;
       if (seq != null) entries.push({ file: `${dir.name}/index.mdx`, seq });
     } catch {
@@ -32,9 +33,9 @@ async function collectFiles() {
 
     const sectionsDir = join(chapterDir, "sections");
     try {
-      const files = (await readdir(sectionsDir)).filter((f) => f.endsWith(".mdx"));
+      const files = readdirSync(sectionsDir).filter((f) => f.endsWith(".mdx"));
       for (const file of files) {
-        const raw = await readFile(join(sectionsDir, file), "utf-8");
+        const raw = readFileSync(join(sectionsDir, file), "utf-8");
         const seq = matter(raw).data.paths?.sequential;
         if (seq != null) entries.push({ file: `${dir.name}/sections/${file}`, seq });
       }
@@ -47,7 +48,7 @@ async function collectFiles() {
 }
 
 async function main() {
-  const entries = await collectFiles();
+  const entries = collectFiles();
   const seen = new Map();
 
   let hasError = false;
@@ -73,10 +74,10 @@ async function main() {
   }
 
   if (hasError) process.exit(1);
-  console.log(`[sequential] OK — ${entries.length} entries, no duplicates`);
+  process.stdout.write(`[sequential] OK — ${entries.length} entries, no duplicates\n`);
 
   // Also check chapter-plan.ts is consistent with content/
-  console.log("[sequential] checking chapter-plan consistency...");
+  process.stdout.write("[sequential] checking chapter-plan consistency...\n");
   const contentChapters = new Set(
     entries.map((e) => e.file.split("/")[0]).filter((d) => d && d.startsWith("chapter-")),
   );
