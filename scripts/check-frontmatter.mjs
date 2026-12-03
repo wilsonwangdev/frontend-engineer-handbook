@@ -4,7 +4,7 @@
  * 独立于 build，CI 中提前运行——frontmatter 错误在 build 前被拦截。
  */
 
-import { readdir, readFile } from "node:fs/promises";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import matter from "gray-matter";
@@ -37,9 +37,9 @@ const frontmatterSchema = z.object({
     .optional(),
 });
 
-async function collectFiles() {
+function collectFiles() {
   const entries = [];
-  const chapterDirs = (await readdir(CONTENT_DIR, { withFileTypes: true })).filter(
+  const chapterDirs = readdirSync(CONTENT_DIR, { withFileTypes: true }).filter(
     (e) => e.isDirectory() && e.name.startsWith("chapter-"),
   );
 
@@ -48,7 +48,7 @@ async function collectFiles() {
 
     const indexPath = join(chapterDir, "index.mdx");
     try {
-      const raw = await readFile(indexPath, "utf-8");
+      const raw = readFileSync(indexPath, "utf-8");
       const { data } = matter(raw);
       entries.push({ file: `${dir.name}/index.mdx`, data });
     } catch {
@@ -57,9 +57,9 @@ async function collectFiles() {
 
     const sectionsDir = join(chapterDir, "sections");
     try {
-      const files = (await readdir(sectionsDir)).filter((f) => f.endsWith(".mdx"));
+      const files = readdirSync(sectionsDir).filter((f) => f.endsWith(".mdx"));
       for (const file of files) {
-        const raw = await readFile(join(sectionsDir, file), "utf-8");
+        const raw = readFileSync(join(sectionsDir, file), "utf-8");
         const { data } = matter(raw);
         entries.push({ file: `${dir.name}/sections/${file}`, data });
       }
@@ -71,8 +71,8 @@ async function collectFiles() {
   return entries;
 }
 
-async function main() {
-  const entries = await collectFiles();
+function main() {
+  const entries = collectFiles();
   let hasError = false;
 
   for (const { file, data } of entries) {
@@ -87,10 +87,12 @@ async function main() {
   }
 
   if (hasError) process.exit(1);
-  console.log(`[frontmatter] OK — ${entries.length} files validated`);
+  process.stdout.write(`[frontmatter] OK — ${entries.length} files validated\n`);
 }
 
-main().catch((err) => {
+try {
+  main();
+} catch (err) {
   console.error("[frontmatter] failed:", err);
   process.exit(1);
-});
+}

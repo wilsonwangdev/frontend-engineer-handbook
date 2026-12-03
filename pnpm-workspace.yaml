@@ -1,0 +1,4 @@
+# 标准构建使用已锁定的平台二进制包。
+ignoredBuiltDependencies:
+  - esbuild
+  - sharp

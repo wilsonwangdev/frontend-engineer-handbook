@@ -163,7 +163,7 @@ test.describe("reading path", () => {
 
   // TODO: re-enable after fixing sidebar truncation in narrow viewports
   test.skip("all three path labels fit without wrapping", async ({ page }) => {
-    for (const path of ["beginner", "intermediate", "senior"] as const) {
+    const checkPath = async (path: "beginner" | "intermediate" | "senior") => {
       await page.goto("/chapter-02/http");
       await page.evaluate((p) => localStorage.setItem("handbook:reading-path", p), path);
       await page.reload();
@@ -176,19 +176,20 @@ test.describe("reading path", () => {
       expect(headerOverflow).toBe(false);
 
       const items = pathNav.locator("ol li a span.whitespace-nowrap");
-      const count = await items.count();
-      for (let i = 0; i < count; i++) {
-        const wraps = await items.nth(i).evaluate((el) => {
+      const wrappedLabels = await items.evaluateAll((labels) =>
+        labels.flatMap((label) => {
           const range = document.createRange();
-          range.selectNodeContents(el);
-          const rects = range.getClientRects();
-          return rects.length > 1;
-        });
-        if (wraps) {
-          const text = await items.nth(i).textContent();
-          throw new Error(`"${text}" wraps in ${path} path sidebar`);
-        }
-      }
+          range.selectNodeContents(label);
+          return range.getClientRects().length > 1 ? [label.textContent] : [];
+        }),
+      );
+      expect(wrappedLabels, `Wrapped labels in ${path} path sidebar`).toEqual([]);
+    };
+
+    for (const path of ["beginner", "intermediate", "senior"] as const) {
+      // Each iteration changes the same page and localStorage.
+      // eslint-disable-next-line no-await-in-loop
+      await checkPath(path);
     }
   });
 });

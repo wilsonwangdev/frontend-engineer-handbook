@@ -1,4 +1,5 @@
-import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
+import { readdirSync, readFileSync } from "node:fs";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import matter from "gray-matter";
@@ -28,9 +29,9 @@ function extractHeadings(md) {
   return matches.map((m) => m.replace(/^#{2,3}\s+/, "")).join(" ");
 }
 
-async function collectMdxFiles() {
+function collectMdxFiles() {
   const entries = [];
-  const chapterDirs = (await readdir(CONTENT_DIR, { withFileTypes: true })).filter(
+  const chapterDirs = readdirSync(CONTENT_DIR, { withFileTypes: true }).filter(
     (e) => e.isDirectory() && e.name.startsWith("chapter-"),
   );
 
@@ -39,7 +40,7 @@ async function collectMdxFiles() {
 
     const indexPath = join(chapterDir, "index.mdx");
     try {
-      const raw = await readFile(indexPath, "utf-8");
+      const raw = readFileSync(indexPath, "utf-8");
       const { data } = matter(raw);
       entries.push({
         title: data.title || "",
@@ -54,9 +55,9 @@ async function collectMdxFiles() {
 
     const sectionsDir = join(chapterDir, "sections");
     try {
-      const sectionFiles = (await readdir(sectionsDir)).filter((f) => f.endsWith(".mdx"));
+      const sectionFiles = readdirSync(sectionsDir).filter((f) => f.endsWith(".mdx"));
       for (const file of sectionFiles) {
-        const raw = await readFile(join(sectionsDir, file), "utf-8");
+        const raw = readFileSync(join(sectionsDir, file), "utf-8");
         const { data, content } = matter(raw);
         const slug = file.replace(/\.mdx$/, "");
         entries.push({
@@ -100,10 +101,8 @@ async function collectGlossaryTerms() {
 }
 
 async function main() {
-  const [mdxEntries, glossaryEntries] = await Promise.all([
-    collectMdxFiles(),
-    collectGlossaryTerms(),
-  ]);
+  const mdxEntries = collectMdxFiles();
+  const glossaryEntries = await collectGlossaryTerms();
 
   const playgroundEntries = [
     {
@@ -129,8 +128,8 @@ async function main() {
 
   const counts = { chapter: 0, section: 0, term: 0, playground: 0 };
   for (const e of index) counts[e.type] = (counts[e.type] || 0) + 1;
-  console.log(
-    `[search-index] ${index.length} entries (${counts.chapter} chapters, ${counts.section} sections, ${counts.term} terms, ${counts.playground} playground)`,
+  process.stdout.write(
+    `[search-index] ${index.length} entries (${counts.chapter} chapters, ${counts.section} sections, ${counts.term} terms, ${counts.playground} playground)\n`,
   );
 }
 
