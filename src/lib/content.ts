@@ -164,7 +164,9 @@ export async function getAdjacentDocs(
   current: ContentDoc,
 ): Promise<{ prev: ContentDoc | null; next: ContentDoc | null }> {
   "use cache";
-  const all = await getAllDocs();
+  if (current.frontmatter.paths?.sequential == null) return { prev: null, next: null };
+
+  const all = (await getAllDocs()).filter((doc) => doc.frontmatter.paths?.sequential != null);
   const idx = all.findIndex((d) => d.url === current.url);
   if (idx === -1) return { prev: null, next: null };
   return {

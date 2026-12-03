@@ -1,0 +1,124 @@
+---
+title: 同一份价格配置，什么时候读到新值
+chapter: 4
+section: 10
+description: 对照 CommonJS 对象属性、ESM 实时绑定和循环依赖，实测顶层 await 对加载方式的影响。
+tier: understand
+prerequisites:
+  - /chapter-04/javascript-modules-guide-interop
+---
+
+假设价格展示增加了一个倍率。入口把倍率从 `1` 改成 `2`，另一个读取位置会得到哪个数字？先跑两组只差导入形式的代码，再把模块连成一个环。
+
+## 对象属性与实时绑定
+
+先把下面两个 CommonJS 文件写进同一目录。执行 `node app.cjs`，输出 `1 2`。
+
+```js title="price.cjs"
+exports.rate = 1;
+exports.setRate = function (value) {
+  exports.rate = value;
+};
+```
+
+```js title="app.cjs"
+const price = require("./price.cjs");
+const { rate } = price;
+
+price.setRate(2);
+console.log(rate, price.rate);
+```
+
+`price` 仍然指向导出的对象，读 `price.rate` 会看到最新属性。解构 `const { rate } = price` 在那一行读取属性，把当时的数字保存到本地变量。以后修改对象也会保留这个本地数字。
+
+现在加上两个 ESM 文件。执行 `node app.mjs`，输出同样是 `1 2`，但两个数字怎么来的有区别。
+
+```js title="price.mjs"
+export let rate = 1;
+export function setRate(value) {
+  rate = value;
+}
+```
+
+```js title="app.mjs"
+import { rate, setRate } from "./price.mjs";
+
+const before = rate;
+setRate(2);
+console.log(before, rate);
+```
+
+`const before` 明确记下第一次读到的数。静态导入的 `rate` 则一直关联导出模块的那个变量，每次读都能看到该变量的当前值，这叫**实时绑定**（live binding）。入口能调用导出方提供的 `setRate()`。入口的导入绑定是只读的，对它直接赋值会报错。
+
+## 循环依赖里，什么时候读比导入了什么更重要
+
+把价格模块和标签模块互相连起来。下面的 `const { label } = require(...)` 先加载模块，再用对象解构取出它当时返回的 `label` 属性。想复习这两个动作，可以回到[上一篇的解构示例](/chapter-04/javascript-modules-guide-interop)。执行 `node price-cycle.cjs`，输出 `CNY undefined`。
+
+```js title="price-cycle.cjs"
+exports.currency = "CNY";
+exports.symbol = undefined;
+
+const { label } = require("./label-cycle.cjs");
+
+exports.symbol = "¥";
+console.log(label);
+```
+
+```js title="label-cycle.cjs"
+const price = require("./price-cycle.cjs");
+exports.label = price.currency + " " + price.symbol;
+```
+
+运行顺序是 `price-cycle.cjs` → `label-cycle.cjs` → 回到正在执行的 `price-cycle.cjs`。第二次请求时，Node.js 交出当前的导出对象。标签在那一刻就把字符串拼好了，后续更新 `symbol` 只会更新对象属性。
+
+用 ESM 表达同一个依赖环，然后执行 `node price-cycle.mjs`。
+
+```js title="price-cycle.mjs"
+import { label } from "./label-cycle.mjs";
+
+export const currency = "CNY";
+export const symbol = "¥";
+console.log(label);
+```
+
+```js title="label-cycle.mjs"
+import { currency, symbol } from "./price-cycle.mjs";
+
+export const label = currency + " " + symbol;
+```
+
+这次会看到 `ReferenceError: Cannot access 'currency' before initialization`。浏览器或 Node.js 会先建立模块之间的连接，再执行模块的顶层代码。在这个入口和依赖顺序下，`label-cycle.mjs` 先执行，读到了尚未初始化的 `currency`。
+
+一种修复方法是把标签计算放进函数，等需要的数据准备好再调用。把 `label-cycle.mjs` 的最后一行改成 `export function getLabel() { return currency + " " + symbol; }`。入口把导入名改成 `getLabel`，末尾改成 `console.log(getLabel())`。现在再次执行 `node price-cycle.mjs`，输出 `CNY ¥`。这个修改改变了读值的时机。如果两边只是共享固定常量，把常量挪到双方都依赖的第三个文件还能直接解开环。
+
+## 只加一行 await，为什么 require 就失败了
+
+继续使用第一组里的 `price.mjs`。在支持 `require(esm)` 的 Node.js 版本上，例如 Node.js 22.12 及其后续 22.x 版本，执行下面的命令会输出 `1`。
+
+```sh
+node -e 'console.log(require("./price.mjs").rate)'
+```
+
+新增一个入口，用顶层 `await` 暂停该模块的求值。
+
+```js title="price-async.mjs"
+export { rate } from "./price.mjs";
+await Promise.resolve();
+```
+
+```sh
+node -e 'require("./price-async.mjs")'
+node -e 'import("./price-async.mjs").then(({ rate }) => console.log(rate))'
+```
+
+第一条命令报 `ERR_REQUIRE_ASYNC_MODULE`，第二条输出 `1`。同步的 `require()` 要在返回之前完成加载。被加载的 ESM 本身或它的任意依赖用到顶层 `await`，都让这个同步入口无法成立。动态 `import()` 返回 Promise，允许调用方等待求值结束。
+
+本文于 2026-12-03 核对所用版本与 API。
+
+## 延伸阅读
+
+- [Mozilla Hacks：Lin Clark 的 ES 模块图解](https://hacks.mozilla.org/2018/03/es-modules-a-cartoon-deep-dive/)（英文）拆开讲解构建依赖图、建立绑定和求值。
+- [Node.js：CommonJS 循环依赖](https://nodejs.org/api/modules.html#cycles)（英文）给出循环时返回部分导出的例子。
+- [Node.js：用 require 加载 ESM](https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require)（英文）列出版本和同步加载条件。
+
+[上一篇：CommonJS 的导出形状与 ESM 互操作](/chapter-04/javascript-modules-guide-interop) · [专题目录](/chapter-04/javascript-modules-guide) · [下一篇：从本地导入到 npm 包与打包产物](/chapter-04/javascript-modules-guide-packaging)

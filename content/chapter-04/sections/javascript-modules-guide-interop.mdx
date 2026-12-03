@@ -1,0 +1,325 @@
+---
+title: CommonJS 的导出形状与 ESM 互操作
+chapter: 4
+section: 9
+description: 用 Vite 升级后的代码高亮故障，讲清 CDN 外置、CommonJS 导出、default 和命名空间。
+tier: understand
+prerequisites:
+  - /chapter-04/javascript-modules-guide-history
+---
+
+## 真实案例：Vite 升级后，代码高亮在浏览器报错
+
+一个 React 应用把 Vite 4 升到了 Vite 8。生产构建通过，打开有代码块的页面时却报错。页面用 `react-highlight` 渲染代码块，组件挂载后调用 `highlight.js` 的 `highlightBlock()`。应用只把高亮组件纳入自己的产物，`highlight.js` 由 CDN 提供。
+
+先看 npm 里实际安装的文件。项目里写的是 `import Highlight from "react-highlight"`，组件仓库的源码里也有 `import hljs`。但 `react-highlight@0.15.0` 的 npm 入口会加载 CommonJS 版本，里面执行的是 `require("highlight.js")`。源码和发布产物使用两套写法，排查要从当前构建读到的入口开始。[react-highlight 0.15.0 的发布产物](https://cdn.jsdelivr.net/npm/react-highlight@0.15.0/lib/index.js) · [react-highlight 0.15.0 的组件源码](https://cdn.jsdelivr.net/npm/react-highlight@0.15.0/src/index.js)（英文）
+
+### 第一处失败：产物里还在调用 require
+
+这个应用用 `external` 将 `highlight.js` 留在应用包之外，并用 `output.paths` 将依赖名映射成 CDN URL。浏览器能否发出请求，取决于这个 URL 最后出现在 `import` 还是 `require()` 里。
+
+用相同的 npm 依赖和 CDN 模块对比生产产物。下面省略生成变量名，只保留加载动作：
+
+```js title="升级前后的产物节选"
+import highlighter from "https://cdn.example/highlight.mjs"; // Vite 4
+
+const highlighter = __require("https://cdn.example/highlight.mjs"); // Vite 8
+```
+
+这两行来自不同产物。Vite 4 的 Rollup CommonJS 转换把这条外部调用改成了默认导入，浏览器发起 CDN 请求后便能使用高亮 API。换成 Vite 8 的 Rolldown 后，顶层外置配置保留了 `require` 的加载形式，`output.paths` 仍然成功写入 URL。生成 JavaScript 可以通过构建，但浏览器执行到 `__require()` 时缺少 Node.js 的加载接口，甚至还没发出对应的 CDN 请求。这时检查服务器状态或 CORS 并不能定位这条错误。[Rollup CommonJS 插件的外置规则](https://github.com/rollup/plugins/tree/master/packages/commonjs#esmexternals) · [Rolldown 对外部 require 的处理](https://rolldown.rs/in-depth/bundling-cjs#require-external-modules)（英文）
+
+### 第二处失败：CDN 返回了模块，组件却读错了值
+
+Rolldown 提供 `esmExternalRequirePlugin()`，可以用 ESM `import` 获取外置依赖。让插件负责这条依赖时，要从顶层 `external` 移除同一个包名，否则顶层配置优先，转换会被跳过。
+
+在这个案例里，CDN 的 ESM 模块用 `export default api` 提供高亮对象。通用插件先拿到模块命名空间。当它没有名为 `"module.exports"` 的导出时，插件把命名空间复制为 CommonJS 消费者收到的值。然后 `react-highlight` 自带的 `_interopRequireDefault` 处理这个返回值。公开复现里的值依次是：
+
+| 位置                         | 实际拿到的值                                                            |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| CDN 模块的默认导出           | `api`，拥有 `highlightBlock()` 方法。                                   |
+| 插件为 CommonJS 返回的值     | `{ default: api }`，是从模块命名空间复制出来的对象。                    |
+| 组件的默认导入辅助函数处理后 | `{ default: { default: api } }`，因为传入的对象没有 `__esModule` 标记。 |
+
+组件最后调用 `_highlight2.default.highlightBlock(...)`，这层 `default` 上只有另一个 `default`，于是报 `highlightBlock is not a function`。这一次 CDN 请求已经成功。对照浏览器的网络面板，就能把加载方式的问题和返回值形状的问题分开。[Rolldown 外置 require 插件的返回值规则](https://rolldown.rs/builtin-plugins/esm-external-require#how-it-works) · [Babel 的默认导入互操作](https://babeljs.io/docs/babel-plugin-transform-modules-commonjs#importinterop)（英文）
+
+### 恢复高亮，再保留 CDN 外置
+
+实际修复先把 `highlight.js` 放回应用包内。这样打包器能看到库的 CommonJS 入口和导出，应用也无需把这个包交给浏览器单独加载。之后为保留 CDN 外置，修复把这条依赖的两种请求分开处理：
+
+1. 普通的 ESM 导入仍把 `highlight.js` 标为外置，沿用 CDN URL。
+2. 遇到对 `highlight.js` 的 `require()` 时，交给构建期生成的虚拟模块。虚拟模块是打包器临时提供的源码，它从 CDN 默认导入真正的高亮对象，然后用 CommonJS 把对象交给调用方。
+
+```js title="虚拟模块要表达的接口"
+import api from "highlight.js"; // 这条 ESM 导入最终指向 CDN
+module.exports = api; // 组件的 require 得到可以直接使用的高亮对象
+```
+
+这段虚拟模块由打包器处理。最终产物会保留到 CDN 的静态 `import`，并把 `module.exports = api` 放在应用内的模块工厂中。组件调用的是构建器生成的内部加载函数，浏览器仍通过 ESM 请求 CDN。
+
+这个桥接只处理已知的高亮库和 CDN 导出。对于其他外置包，先确认消费者期望的是函数、对象还是命名属性，再决定应该返回命名空间还是其中的默认导出。
+
+### 在浏览器里核验这条依赖边
+
+用公开 npm 包复现时，Vite 版本取 4.5.3 和 8.4.0，依赖取 `react-highlight@0.15.0`、`highlight.js@10.7.3`。独立的本地 HTTP 服务模拟 CDN，返回用真实高亮库生成的 ESM 文件，默认导出 API。五种配置均完成构建，浏览器结果如下：
+
+| 配置                     | 浏览器请求这份 CDN 模块 | 代码块结果                                                |
+| ------------------------ | ----------------------- | --------------------------------------------------------- |
+| Vite 4，顶层外置         | 1 次                    | 渲染出关键字高亮。                                        |
+| Vite 8，顶层外置         | 0 次                    | 调用外部 `require()` 时报错。                             |
+| Vite 8，通用外置转换插件 | 1 次                    | 组件读到多一层的 `default`，`highlightBlock()` 调用失败。 |
+| Vite 8，显式默认导出桥接 | 1 次                    | 渲染出关键字高亮。                                        |
+| Vite 8，随应用打包       | 0 次                    | 渲染出关键字高亮。                                        |
+
+实验还观察到另一个入口差异。用裸包名导入时，Vite 4 得到组件函数，Vite 8 得到带 `default` 的组件导出对象。复验高亮库这条边时，入口显式取出组件函数再渲染，以免 React 的元素类型错误先拦住高亮库的代码。实际排障时，可以分别记录组件导入值的类型和 `highlight.js` 接收值的属性。
+
+做这类升级验收时，打开使用依赖的页面，核对产物中的实际加载方式、网络请求和功能表现。对这个故障来说，能看见代码块里的关键字已被标记，才覆盖到组件调用高亮 API 的那一步。
+
+接下来的小实验把这条链路拆开，分别验证 `require()` 的返回值、默认导出和构建工具的处理。
+
+下文的价格标签示例可以在一个新目录逐段运行。`.cjs` 和 `.mjs` 分别显式指定 CommonJS 和 ESM。
+
+## 拆开 const { label } = require(...)
+
+存下 `label.cjs`，然后执行 `node read-label.cjs`。
+
+```js title="label.cjs"
+exports.label = function (cents) {
+  return "¥" + (cents / 100).toFixed(2);
+};
+```
+
+```js title="read-label.cjs"
+const { label } = require("./label.cjs");
+console.log(label(1250));
+```
+
+输出 `¥12.50`。这一行包含三件事：
+
+1. Node.js 的 CommonJS 加载器解析 `"./label.cjs"`，第一次加载时执行该文件。之后请求同一个已缓存模块时，通常复用它的导出。
+2. `require()` 返回该模块的 `module.exports`，本例拿到的是一个带 `label` 属性的对象。
+3. JavaScript 引擎用**对象解构**读取 `label` 属性并创建同名局部变量。该例可以拆成 `const mod = require("./label.cjs");` 和 `const label = mod.label;`。
+
+解构也能改名。把第一行换成 `const { label: format } = require("./label.cjs")` 后，调用名就是 `format`。如果返回对象没有该属性，解构出来是 `undefined`，调用时才会报错。假如右侧本身是 `null` 或 `undefined`，错误会在解构时发生。
+
+### 哪一版 Node.js 可以直接执行
+
+对象解构属于 ES2015 的语言语法。Node.js **v6.0.0** 随附 [V8 引擎的 5.0 版](https://nodejs.org/en/blog/release/v6.0.0)（英文），上面的简单对象解构可以直接使用，无需运行参数或构建步骤。Node.js v4.9.1 和 v5.12.0 随附的 V8 仍把解构列在默认关闭的 `--harmony_destructuring` 实验开关下。核查目标环境时，用那一版 Node.js 跑这个独立探针。
+
+```sh
+node -p "process.version + ' / V8 ' + process.versions.v8"
+node -e 'const { label } = { label: "ok" }; console.log(label)'
+```
+
+这个探针完全绕开了模块加载。得到语法错误时，先确认解释器版本。得到 `ok` 时，再回去查 `require()` 解析了哪个文件、返回了什么。简单对象解构与 ES2018 的对象剩余属性语法 `const { label, ...rest } = value` 有各自的支持版本。
+
+## exports 和 module.exports 如何共享同一个对象
+
+Node.js 执行 CommonJS 文件时，会把代码放进一个函数，并把 `exports`、`require`、`module` 等作为参数传给它。模块刚开始执行时，`exports` 和 `module.exports` 指向同一个对象。给共享对象添加属性，两边都能看到。给某一个变量赋新值，只会修改那一个引用。
+
+把下面的代码存成 `alias.cjs`，用 `node -e 'console.log(require("./alias.cjs"))'` 查看结果。
+
+```js title="alias.cjs"
+exports.before = "最初的对象";
+console.log(exports === module.exports); // true
+
+module.exports = { label: "¥12.50" };
+console.log(exports === module.exports); // false
+
+exports.after = "也写到了最初的对象";
+```
+
+最后打印的导出是 `{ label: '¥12.50' }`。两次写入 `exports` 都落在最初的对象上，`require()` 取的是最后的 `module.exports`。反过来，单独写 `exports = { label: "¥12.50" }` 也只会把局部变量指向新对象。如果此前没有修改共享对象，消费者得到的仍是 `{}`。
+
+公开一组属性时，可以一直写 `exports.label = ...`。公开一个完整对象或一个函数时，可以在模块初始化时明确写一次 `module.exports = ...`。一旦换掉 `module.exports`，后续要往当前导出上添加属性，就用 `module.exports.label = ...`。这里的 `exports` 是文件内的局部变量。[第四篇发包实验](/chapter-04/javascript-modules-guide-packaging)中的 `package.json#exports` 则是 Node.js 读取的包入口配置。
+
+## 同一个函数，三种导出形状
+
+假设三个版本的价格库复用了前面的 `label.cjs`，但公开接口不同。以下三个文件都能运行：
+
+```js title="as-function.cjs"
+module.exports = require("./label.cjs").label;
+```
+
+```js title="as-named.cjs"
+exports.label = require("./label.cjs").label;
+```
+
+```js title="as-default-property.cjs"
+exports.default = require("./label.cjs").label;
+```
+
+执行 `node inspect.cjs`，看调用方能读到哪个属性。
+
+```js title="inspect.cjs"
+for (const file of ["as-function", "as-named", "as-default-property"]) {
+  const received = require("./" + file + ".cjs");
+  console.log(file, typeof received, typeof received.label, typeof received.default);
+}
+```
+
+```text
+as-function function undefined undefined
+as-named object function undefined
+as-default-property object undefined function
+```
+
+| 包公开的值             | 调用方如何取出函数                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `module.exports = fn`  | `const label = require("包名")` 直接取得函数。                                       |
+| `exports.label = fn`   | `const { label } = require("包名")` 从对象读取 `label`。                             |
+| `exports.default = fn` | `const { default: label } = require("包名")` 从对象读取 `default` 并命名为 `label`。 |
+
+在 CommonJS 里，`module.exports.default` 只是当前导出值上的一个普通属性。当 `exports` 仍指向该值时，`exports.default` 和它访问的是同一个属性。它可以与 `label` 等属性同时存在，也可以挂在函数对象上。给属性命名为 `default` 本身不会改变 `require()` 的返回形状。
+
+在 ES2015 之前，Node.js、浏览器的 AMD 加载器、全局变量各有自己的模块约定。一些 npm 包导出一个可调用函数，有些交出一组命名属性，还有些通过 UMD 包装同时接入 CommonJS、AMD 和浏览器全局。CommonJS 定义了消费者如何取到模块的导出值，具体公开什么值由包作者决定。一个库从「导出函数」换成「导出对象」，即使两个版本复用同一份业务实现，旧代码的 `require("包名")()` 也会失效。
+
+[例如 jQuery 3.7.1 的发布源码](https://code.jquery.com/jquery-3.7.1.js)（英文）会检查运行环境。在 CommonJS 环境中，已有文档对象时直接导出 jQuery，没有文档对象时导出一个接收窗口对象的工厂函数。浏览器通过普通脚本加载时则走全局入口。遇到同一个包在不同测试环境里呈现不同接口时，除了模块语法，也要看文件开头是否按环境选择了导出。
+
+ESM 标准化以后，多了一层工具兼容问题。作者可以写 `export default`，再由编译器转成 CommonJS 的 `exports.default`。调用方看到的源码写法、npm 包里真正发出去的文件，以及运行时最终如何取 `default`，可能分别遵循三套规则。
+
+## 在 Node.js 原生 ESM 中看命名空间
+
+### 先看原生 ESM 的三个写法
+
+```js title="native-label.mjs"
+export function label(cents) {
+  return "¥" + (cents / 100).toFixed(2);
+}
+
+export default label;
+```
+
+```js title="native-consumer.mjs"
+import standardLabel from "./native-label.mjs";
+import { label } from "./native-label.mjs";
+import * as formats from "./native-label.mjs";
+
+console.log(standardLabel(1250), label(1250));
+console.log(formats.label === label, formats.default === standardLabel);
+```
+
+运行 `node native-consumer.mjs`，第一行是 `¥12.50 ¥12.50`，第二行是 `true true`。默认导入取得默认导出，花括号导入按导出名选取绑定，`import * as formats` 得到一个**模块命名空间对象**，可以用 `formats.label` 或 `formats.default` 读取。花括号导入在模块链接时就检查名字是否存在。对象解构则在执行时读取对象属性。这两种花括号发生在不同阶段。
+
+### CommonJS 的命名导出可能推断不出来
+
+存下下面两个文件，执行 `node namespace-consumer.mjs`。
+
+```js title="dynamic-label.cjs"
+const key = ["la", "bel"].join("");
+exports[key] = require("./label.cjs").label;
+```
+
+```js title="namespace-consumer.mjs"
+import mod, * as formats from "./dynamic-label.cjs";
+
+console.log(mod.label(1250));
+console.log(formats.default === mod, typeof formats.label);
+```
+
+输出是 `¥12.50` 和 `true undefined`。在 Node.js 原生 ESM 中，从 CommonJS 模块默认导入会拿到整个 `module.exports`。命名空间里的 `default` 也指向这个值。Node.js 还会尝试从 CommonJS 源码推断可用的命名导出，例如 `exports.label = ...`。本例的属性名要执行代码才能算出，`formats.label` 就没有被推断出来。
+
+在同一目录执行下面这条命令。Node.js 会在链接时报告找不到名为 `label` 的导出。
+
+```sh
+node --input-type=module -e 'import { label } from "./dynamic-label.cjs"'
+```
+
+对已确认会导出对象的 CommonJS 包，可以先默认导入，再通过 `mod.label` 或对象解构读取属性。拿到命名空间时，也可以从 `formats.default.label` 读到本例的属性。对原生 ESM 包，使用它文档承诺的命名或默认导出。
+
+即使 Node.js 推断出了 CommonJS 的命名导出，也值得核对后续更新会不会反映到调用方。存下两个文件并运行 `node changing-consumer.mjs`。
+
+```js title="changing-label.cjs"
+exports.label = "¥12.50";
+exports.setLabel = function (value) {
+  exports.label = value;
+};
+```
+
+```js title="changing-consumer.mjs"
+import mod, { label, setLabel } from "./changing-label.cjs";
+
+setLabel("¥25.00");
+console.log(label, mod.label);
+```
+
+输出 `¥12.50 ¥25.00`。Node.js 为 CommonJS 推断出的命名导出取自模块加载时的值。默认导入持有导出对象，在稍后读属性时能看到对象上的变化。后面会用一组原生 ESM 导出对照实时绑定的行为。
+
+## 从可运行的源码找出构建工具插在哪一步
+
+### 对照一份源码和编译产物
+
+保存这个独立示例。它不调用 `require()`，适合只验证解构语法。
+
+```ts title="syntax.cts"
+const price = { label: "¥12.50" };
+const { label } = price;
+console.log(label);
+```
+
+用 TypeScript 编译为 ES5 目标，再看生成文件：
+
+```sh
+npx --yes --package typescript@5.9.3 tsc syntax.cts \
+  --target ES5 --module node16 --outDir legacy
+cat legacy/syntax.cjs
+node legacy/syntax.cjs
+```
+
+产物里的关键两行是 `var price = { label: "¥12.50" };`（源文件的字符也可能被转义）和 `var label = price.label;`。老解释器能处理普通属性读取。Babel 也能用解构转换插件输出旧语法。是否转换，取决于配置的目标环境和插件。这里改变的是代码的**语法**。如果产物还保留 `require()`，它仍需要提供 CommonJS 加载能力的运行环境。浏览器里的 `<script>` 自身不会因此获得 `require()`。
+
+### 复现两个不同的 default
+
+先存下带默认导出的模块和两个调用方，分别用原生 ESM 和转译后的 CommonJS 消费它。两个消费者使用同一个目标文件。
+
+```ts title="compiled-label.cts"
+export default function label(cents: number) {
+  return "¥" + (cents / 100).toFixed(2);
+}
+```
+
+```ts title="compiled-consumer.cts"
+import label from "./compiled-label.cjs";
+console.log(typeof label, label(1250));
+```
+
+```js title="direct-consumer.mjs"
+import label from "./compiled-label.cjs";
+console.log(typeof label, typeof label.default);
+```
+
+```sh
+npx --yes --package typescript@6.0.3 tsc compiled-label.cts compiled-consumer.cts \
+  --target ES2018 --module node16 --esModuleInterop
+node compiled-consumer.cjs
+node direct-consumer.mjs
+```
+
+前一条 `node` 命令输出 `function ¥12.50`，后一条输出 `object function`。编译器给 `compiled-label.cjs` 的导出对象加了 `__esModule` 标记和 `default` 属性。编译后的消费者按工具约定读取 `default`。Node.js 的原生 ESM 默认导入沿用 CommonJS 互操作规则，直接拿到整个导出对象，于是函数位于 `label.default`。如果原生消费者直接调用 `label(1250)`，就复现了开头的报错。
+
+Babel 的 `importInterop` 和 TypeScript 的 `esModuleInterop` 都与这些兼容取值有关。以 Babel 为例，`"babel"` 策略参考 `__esModule`，`"node"` 策略把默认导入绑定到 CommonJS 的 `module.exports`。同样的源码可以编出不同的访问方式。例如从 `dynamic-label.cjs` 导入 `label` 时，Babel 的 `"node"` 策略也能通过属性读取取得它。Node.js 原生 ESM 却需要先推断出这个导出名，前面的实验展示了链接失败。这个标记反映工具间的约定，文件格式仍要看实际入口和运行时如何识别它。
+
+### 排查时先确定哪一环在提供能力
+
+| 观察到的现象                                             | 实际要核对的东西                                                                                                                                                                                                                 |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 直接执行源码就报语法错误                                 | 用部署时的 Node.js 运行独立小例子，或用 `node --check 文件.cjs` 检查解析。语法检查通过后，还要实际运行才能验证加载。                                                                                                             |
+| 构建后能运行，直接运行失败                               | 对照源码和产物，找 `var label = price.label`、`require()`、`__importDefault` 或 `__importStar` 等实际生成的代码。前者是语法降级，后几个涉及模块加载或互操作。                                                                    |
+| 测试环境可导入，生产 Node.js 找不到文件                  | 从消费者目录检查真实入口。CommonJS 用 `require.resolve("包名")`，支持该 API 的 Node.js ESM 可用 `import.meta.resolve("包名")`。再看 `package.json#exports` 选择了哪个文件。打包器和 ESM 运行时还可能对扩展名和别名使用不同规则。 |
+| 真实入口找到了，但 `.default`、`.label` 或调用行为对不上 | 用与生产一致的加载方式打印返回值的 `typeof` 和关心的属性。对照入口的导出写法，以及调用方产物里是否有互操作辅助函数。                                                                                                             |
+
+类似的问题也会出现在路径解析上。原生 Node.js ESM 的相对导入需要写出文件扩展名。若项目能用 `import "./label"`，就查构建工具或加载器是否补了扩展名。TypeScript 的 `paths` 可以让类型检查认识 `@/label`，但编译器不会因此改写输出里的路径，能执行还需要运行时或工具链提供同样的映射。
+
+测试框架、开发服务器和 `tsx` 等启动器都可能先处理文件。想确认 Node.js 原生行为，可以在目标版本里直接运行独立的 `.cjs` 或 `.mjs`，去掉项目配置的加载钩子和预加载选项，再与构建命令的结果对照。发布库时则从安装后的消费者目录复验，以读者真正拿到的文件为准。
+
+本文于 2026-12-03 核对所用版本与 API。
+
+## 延伸阅读
+
+- 更早版本的解构默认值可对照 [Node.js v4.9.1 的 V8 配置](https://github.com/nodejs/node/blob/v4.9.1/deps/v8/src/flag-definitions.h) · [v5.12.0 的 V8 配置](https://github.com/nodejs/node/blob/v5.12.0/deps/v8/src/flag-definitions.h)（英文）。
+- [Node.js 的 exports 快捷引用](https://nodejs.org/api/modules.html#exports-shortcut)（英文）解释 `exports` 和 `module.exports` 的绑定。
+- [Node.js CommonJS 命名空间](https://nodejs.org/api/esm.html#commonjs-namespaces)（英文）描述默认导入和推断命名导出的行为。
+- [TypeScript 的 ESM/CJS 互操作说明](https://www.typescriptlang.org/docs/handbook/modules/appendices/esm-cjs-interop.html)（英文）对照工具和 Node.js 的 `default` 规则。
+- [Node.js ESM 的文件扩展名规则](https://nodejs.org/api/esm.html#mandatory-file-extensions) · [TypeScript paths](https://www.typescriptlang.org/tsconfig/paths.html)（英文）说明路径解析由谁处理。
+- [UMD 原始示例库](https://github.com/umdjs/umd)（英文）展示同一份代码如何接入多种模块格式。
+
+[上一篇：从两个脚本到 ES 模块](/chapter-04/javascript-modules-guide-history) · [专题目录](/chapter-04/javascript-modules-guide) · [下一篇：同一份价格配置，什么时候读到新值](/chapter-04/javascript-modules-guide-mechanics)
