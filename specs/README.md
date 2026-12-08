@@ -29,6 +29,7 @@ SPEC 驱动的决策记录。一个 spec 一个文件夹。代码体现**做什�
 | [0017](0017-glossary-evolution/spec.md)                 | 术语表维护方案演化路径         | proposed | 给 terms.yaml 加新术语时检查触发条件；术语 ≥ 30 时启动迁移          |
 | [0018](0018-search-implementation-strategy/spec.md)     | 站内搜索实现策略               | accepted | 为什么自建而非 FlexSearch / Pagefind；触发重评估的三条定量条件      |
 | [0019](0019-chapter-completion-review/spec.md)          | 章节完成后的定位复核与经验积累 | accepted | 每章完结后 3 问复核 + journal；第 5 章写作教训触发                  |
+| [0020](0020-runnable-code-labs/spec.md)                 | 章节内可运行实验               | proposed | 多文件实验、在线运行环境和降级方式                                  |
 
 新增 spec 时**只动这张表**，不动 AGENTS.md。
 

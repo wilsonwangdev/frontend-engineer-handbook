@@ -1,0 +1,173 @@
+---
+title: 包管理与可复现安装
+chapter: 6
+section: 1
+description: 用两个实验理解锁文件、间接依赖与包管理器的安装差异，并学会排查 CI 安装失败
+tier: essential
+paths:
+  sequential: 32
+  reading: [beginner, intermediate, senior]
+---
+
+同事提交了一个依赖升级，你拉下代码后能运行，持续集成（CI，也就是提交后的自动检查）却在安装阶段失败，报 `ERR_PNPM_OUTDATED_LOCKFILE`。还有一种反过来的情况，你导入的包在 npm 下能找到，换成 pnpm 就报找不到模块。两次都还没走到打包。这一节用两个小实验，分别找出**选中了哪个版本**和**哪段代码能找到哪个包**。
+
+示例使用 macOS 或 Linux 的 shell，需要 Node.js、npm 和 pnpm。命令放在临时目录运行。工具行为于 2026-12-03 按 npm 10、pnpm 10 实测，Yarn 的说明适用于现代 Yarn。
+
+## 1. 改了依赖版本，CI 为什么拒绝安装
+
+想象你给应用装一个判断奇偶的小包 `is-odd`。应用的 `package.json` 写着要哪个版本，安装后生成的锁文件则记下这次实际选中的版本及它所依赖的其他包。
+
+先在下方切换查看 `package.json` 和 `pnpm-lock.yaml`。打开在线实验后，在预览面板先点一次「运行冻结安装」。再用文件树选中 `package.json`，把 `is-odd` 从 `3.0.1` 改成 `3.0.0`，回到预览面板重跑。两次结果分别是退出码 0 和 `ERR_PNPM_OUTDATED_LOCKFILE`。如果浏览器连不上在线环境，可以直接展开本地实测记录。
+
+<FrozenLockfileLab />
+
+<details>
+<summary>本地复现（终端命令）</summary>
+
+```bash
+lab="$(mktemp -d)"
+mkdir "$lab/pnpm-lab" "$lab/npm-lab"
+cd "$lab/pnpm-lab"
+npm init -y
+pnpm add --save-exact is-odd@3.0.1
+pnpm install --frozen-lockfile
+
+# 只修改 package.json，模拟漏提交锁文件。
+npm pkg set dependencies.is-odd=3.0.0
+pnpm install --frozen-lockfile
+```
+
+</details>
+
+第一次冻结安装成功。第二次报 `ERR_PNPM_OUTDATED_LOCKFILE`。这里的 `npm init` 和 `npm pkg set` 只写项目清单，安装仍由 pnpm 完成。
+
+打开 `package.json` 和 `pnpm-lock.yaml`，对照 `is-odd` 那一项。前者现在要求 `3.0.0`，锁文件里关联的声明和安装结果还对应 `3.0.1`。**冻结安装**要求按提交中的锁文件安装。发现清单和锁文件不一致时，它直接失败，把修正留在产生依赖变更的那次提交里。
+
+- **要保留依赖升级**：用仓库约定的包管理器重新解析，再把清单和锁文件一起提交。
+- **清单被误改**：恢复原声明，再跑一次冻结安装。
+- **锁文件的格式变了**：先检查本机和 CI 的包管理器版本，确认是否在做有意的工具链升级。
+
+把实验恢复到 `3.0.1`，后面继续用这个目录：
+
+```bash
+npm pkg set dependencies.is-odd=3.0.1
+pnpm install --frozen-lockfile
+```
+
+项目常见的 `^3.0.1` 是允许的版本范围。在这个例子里，它允许从 `3.0.1` 起的兼容 3.x 版本。已有匹配的锁文件时，安装可以沿用里面的版本。第一次安装、明确升级，或锁文件必须重新解析时，工具才在允许范围内重新选择。即使直接依赖写成精确版本，它的依赖仍然可能写了范围，所以项目仍需要锁住整个依赖树。
+
+锁文件能控制依赖解析，运行环境也会影响安装结果。不同操作系统或 CPU 架构可能选中不同的可选二进制包，Node.js 版本会影响包是否受支持。排查时一起记录 `node --version`、`pnpm --version` 和 CI 用的安装命令。[pnpm 安装文档：冻结锁文件（官方，英文）](https://pnpm.io/10.x/cli/install#--frozen-lockfile)
+
+## 2. 包已经下载，为什么我的代码还是找不到
+
+`is-odd@3.0.1` 自己依赖 `is-number`。对于当前应用，`is-odd` 是**直接依赖**，因为应用自己声明了它。沿着 `is-odd` 的声明才找到的 `is-number` 是**间接依赖**。
+
+下面的命令用上一节的临时目录。在浏览器里试过在线实验的读者，可以先在同一个终端执行上一节的「本地复现」和恢复命令。第一条做实际的奇偶判断。第二条故意从应用目录直接导入间接依赖，只打印是否解析成功。
+
+```bash
+cd "$lab/pnpm-lab"
+node --input-type=module -e 'import isOdd from "is-odd"; console.log(isOdd(3))'
+node --input-type=module -e 'await import("is-number").then(() => console.log("resolved"), error => console.log(error.code))'
+```
+
+输出为：
+
+```text
+true
+ERR_MODULE_NOT_FOUND
+```
+
+`is-odd` 能调用 `is-number` 并完成判断。失败的是**应用自己的导入**。在应用目录执行 `pnpm why is-number` 可以沿依赖关系看到这个包是由谁带来的。
+
+换到另一个干净目录，用 npm 的默认安装布局执行同样的动作：
+
+```bash
+cd "$lab/npm-lab"
+npm init -y
+npm install --save-exact is-odd@3.0.1
+node --input-type=module -e 'import isOdd from "is-odd"; console.log(isOdd(3))'
+node --input-type=module -e 'await import("is-number").then(() => console.log("resolved"), error => console.log(error.code))'
+```
+
+这个小例子的输出为：
+
+```text
+true
+resolved
+```
+
+区别在安装布局。npm 默认会尝试把可以共享的依赖放到较上层的 `node_modules`，称为**依赖提升**。这里 `is-number` 恰好到了项目根目录，应用代码也能找到它。遇到多个版本冲突时，npm 也可能把某些依赖留在下层。
+
+pnpm 默认用链接安排各个包能够找到的依赖。在本例里，应用根目录直接暴露 `is-odd`，而 `is-odd` 的实际安装位置可以找到 `is-number`。即使在 `node_modules/.pnpm` 看到了 `is-number`，也不能据此判断应用入口能否直接导入它。在某个安装布局里碰巧用到未声明的包，这种现象也叫**幽灵依赖**。
+
+如果应用确实要直接调用 `is-number`，就在应用的清单里加上它：
+
+```bash
+cd "$lab/pnpm-lab"
+pnpm add --save-exact is-number@6.0.0
+node --input-type=module -e 'await import("is-number").then(() => console.log("resolved"), error => console.log(error.code))'
+```
+
+这次打印 `resolved`。应用拥有了自己的依赖声明，`is-odd` 以后即使换掉它的内部实现，应用也不靠它顺带安装这个包。
+
+[pnpm 文档：链接式 node_modules 布局（官方，英文）](https://pnpm.io/10.x/symlinked-node-modules-structure) · [npm install：安装布局（官方，英文）](https://docs.npmjs.com/cli/v11/commands/npm-install/#install-strategy)
+
+## 3. 应用和库各自声明什么
+
+假设你在写一个 React 组件库。库内部用 React，宿主应用也依赖 React。你希望组件和宿主使用相容的 React，由宿主控制实际版本。组件库可以这样声明它支持的范围：
+
+```json
+{
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  }
+}
+```
+
+`peerDependencies` 叫**同伴依赖**，表示库对所在环境的软件版本要求。这里说的是库承诺支持 React 18 或 19，具体要以实际测试过的版本为准。声明只描述兼容关系。发布组件库时，构建配置还要确保预期由使用方提供的 React 没有被打进库产物。不同消费者提供不同的 React 版本时，pnpm 可以为相同版本的库建立不同的依赖组合。
+
+| 字段               | 谁用到这个包                             | 典型例子                                      |
+| ------------------ | ---------------------------------------- | --------------------------------------------- |
+| `dependencies`     | 应用或库的交付产物需要它。               | 服务端代码运行时读取内容需要的解析包。        |
+| `devDependencies`  | 开发、构建或测试环境需要它。             | TypeScript 编译器、Vitest。                   |
+| `peerDependencies` | 库需要与所在应用的某个软件版本配合工作。 | React 组件库声明可配合使用的 React 版本范围。 |
+
+组件库本地写代码和跑测试也需要 React 时，可以同时把 React 作为自己的开发依赖。遇到同伴版本冲突，先用 `pnpm why react` 或 `npm ls react` 看是谁引入了它，再核对宿主装的版本是否落在这个库声明的范围里。
+
+[npm package.json：同伴依赖（官方，英文）](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/#peerdependencies) · [pnpm 文档：同伴依赖如何解析（官方，英文）](https://pnpm.io/10.x/how-peers-are-resolved)
+
+## 4. 接手项目时，如何选安装命令
+
+打开仓库，先找锁文件和 CI 的安装步骤。项目清单若声明了 `packageManager`，它也是团队约定的版本线索。有多份锁文件时，先核对 CI 真正使用哪一份。
+
+| 工具      | 识别线索                                   | 在 CI 里按已有锁文件安装         | 新项目何时考虑                                                         |
+| --------- | ------------------------------------------ | -------------------------------- | ---------------------------------------------------------------------- |
+| npm       | 仓库有 `package-lock.json`。               | `npm ci`                         | 团队希望沿用 Node.js 常见的配套工具，且现有布局已经满足需要。          |
+| pnpm      | 仓库有 `pnpm-lock.yaml`。                  | `pnpm install --frozen-lockfile` | 希望暴露应用的未声明依赖，并在多个项目间复用下载的包内容。             |
+| 现代 Yarn | 仓库有 `yarn.lock`，也常有 `.yarnrc.yml`。 | `yarn install --immutable`       | 团队已有现代 Yarn 的配置，或者愿意验证编辑器和工具链对安装模式的兼容。 |
+
+现代 Yarn 可以用 Plug'n'Play，也就是用模块加载器按依赖关系查找包。项目也可以选择生成传统的 `node_modules`。接手 Yarn 项目时看实际设置，Yarn Classic 项目继续沿用其仓库命令。
+
+本手册的 CI 选择 pnpm，并显式执行冻结安装。新项目也可以从 pnpm 开始。已有仓库要迁移时，先在干净环境分别验收安装、测试和生产构建，特别关注未声明依赖、同伴版本和依赖的安装脚本。单纯更换命令不会修复这些假设。
+
+### 安装脚本警告与版本冲突怎么区分
+
+本手册的 CI 曾出现 `Ignored build scripts: esbuild, sharp` 一类提示。它表示依赖包的安装脚本被跳过。项目后来明确记录了这两个包的处理策略，并用干净安装和生产构建确认当前配置能使用平台二进制包。
+
+如果你的项目出现这类提示，先确认跳过的是哪个包、脚本负责什么，再在与你的 CI 相同的平台复验实际功能。有的依赖需要脚本准备本机可执行文件或原生扩展。在使用 pnpm 10 的项目里，应按包审核是否批准这些脚本，并把决定写进仓库配置。
+
+[pnpm 10：审核依赖安装脚本（官方，英文）](https://pnpm.io/10.x/cli/approve-builds)
+
+## 5. 排查时先找哪份证据
+
+1. **安装阶段就失败**。先看报错是否点名锁文件，再比对变更里的清单、锁文件和 CI 使用的包管理器版本。
+2. **安装通过，导入失败**。从报错的文件出发，确认它所属的应用或包是否声明了依赖。用 `pnpm why` 查实际引入链，再回到导入发生的位置验证。
+3. **能找到包，运行时却报错**。检查拿到的版本、导出形式和错误发生在 Node.js 还是浏览器。包的入口已经找到时，可以继续读[模块互操作](/chapter-04/javascript-modules-guide-interop)。
+
+如果把排查交给 AI，可以先给它清单和锁文件的差异、包管理器版本、完整报错和失败的阶段，请它说明每个判断对应哪项证据。拿到补丁后，在干净环境重跑失败的安装或导入命令。
+
+## 延伸阅读
+
+- [npm ci（官方，英文）](https://docs.npmjs.com/cli/v11/commands/npm-ci/) · 查看 npm 如何执行冻结安装，以及哪些项目配置需要在 CI 复用。
+- [Yarn 安装模式（官方，英文）](https://yarnpkg.com/features/linkers) · 对照 Plug'n'Play 和 `node_modules` 的查找方式。
+- [Yarn install（官方，英文）](https://yarnpkg.com/cli/install) · 查看 `--immutable` 的行为。

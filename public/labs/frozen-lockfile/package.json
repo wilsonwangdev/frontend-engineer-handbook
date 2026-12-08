@@ -1,0 +1,13 @@
+{
+  "name": "frozen-lockfile-lab",
+  "private": true,
+  "dependencies": {
+    "is-odd": "3.0.1"
+  },
+  "packageManager": "pnpm@10.33.0",
+  "stackblitz": {
+    "installDependencies": false,
+    "startCommand": "node lab.mjs",
+    "compileTrigger": "keystroke"
+  }
+}
