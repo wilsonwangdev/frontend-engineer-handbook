@@ -9,7 +9,7 @@ import { ChevronRight, Check, Copy } from "lucide-react";
  * 设计取舍（vs Sandpack / React Live）：
  * - 不需要运行时 babel——demo 由 `children` 真实渲染，源码作为字符串单独传
  * - 零额外依赖，与 SSR / Cache Components 兼容
- * - 不能"在线编辑"，但手册需要的是"展示一个稳定结果"，不是"沙箱"
+ * - 适合展示可重复的结果，运行多文件实验时用 CodeLab
  *
  * Shiki 高亮：上层 server component（demo 模块）用 highlightCode()
  * 把源码字符串预渲染为 HTML，传 codeHtml；DemoBlock 通过

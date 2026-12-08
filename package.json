@@ -24,6 +24,7 @@
     "prepare": "husky"
   },
   "dependencies": {
+    "@stackblitz/sdk": "1.11.1",
     "gray-matter": "^4.0.3",
     "lucide-react": "^1.17.0",
     "motion": "^12.40.0",
