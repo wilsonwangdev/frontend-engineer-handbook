@@ -1,0 +1,134 @@
+---
+title: 代码规范自动化
+chapter: 6
+section: 5
+description: 用 Oxlint、Oxfmt 和 Biome 理解格式化与静态检查，判断何时迁移现有工具链
+tier: essential
+paths:
+  sequential: 36
+  reading: [beginner, intermediate, senior]
+---
+
+你改了商品价格的显示格式。编辑器保存时自动换了引号，提交前却又报「变量声明后没有使用」。接着，同事建议把项目里的 ESLint 和 Prettier 换成另一套工具。换完以后，这两项检查还能按团队的约定工作吗？
+
+这一节先用同一个文件看懂两类检查，再比较三种工具组合。迁移时，你可以用项目已有的规则、文件和 CI 结果决定哪些部分值得换。
+
+## 1. 一份代码为什么要查两遍
+
+下面的函数把以分为单位的整数格式化成保留两位小数的字符串。传入 `1299`，会得到 `"12.99"`。
+
+```js title="src/price.js"
+export function formatPrice(cents) {
+  const currency = "CNY";
+  return (cents / 100).toFixed(2);
+}
+```
+
+| 发现的问题                                               | 谁负责检查                                               | 怎么处理                                             |
+| -------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
+| 团队要求单引号，这里写成了双引号                         | **格式化工具**根据约定调整引号、缩进和换行。             | 用项目的格式化命令写回文件，再看差异。               |
+| 声明了 `currency`，函数里没有读它                        | **静态检查工具**（linter）在运行代码前识别未使用的变量。 | 先核对函数约定。这里的函数只转换数值，可以删掉声明。 |
+| 调用方把 `"1299"` 传给只接受 `number` 的 TypeScript 函数 | 类型检查根据函数的参数类型检查调用。                     | 修正传参，或者明确是否要扩展函数的输入类型。         |
+| 误把 100 分算成了 `"10.00"`                              | 测试调用函数并比较预期输出。                             | 检查换算逻辑，并用具体输入和输出补上测试。           |
+
+有些 lint 规则也能提供修复建议。以这个变量为例，改成 `_currency` 可能让某些配置停止报错，代码里仍有一行用不上的声明。先确定想保留的行为，再选择修复方式。
+
+## 2. Oxlint、Biome 和 ESLint 怎么选
+
+先找出团队必须保留的规则和需要处理的文件。**插件**可以为检查工具提供一组额外规则，也可以为格式化工具增加文件类型或改变输出。项目里是否依赖某个插件，比工具的安装命令更能决定迁移顺序。
+
+| 组合                  | 日常入口                                                                                        | 什么情况下值得选                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **Oxlint + Oxfmt**    | `oxlint src` 查规则，`oxfmt --check src` 查格式。两者属于 Oxc 项目，可以分别接入。              | 想缩短大仓的检查时间，或先替换其中一环。逐项确认现有 lint 规则、插件和格式化配置能否迁移。 |
+| **Biome**             | `biome check src` 一次检查格式、lint 和已启用的辅助规则，例如整理导入。CI 可用 `biome ci src`。 | 想用一份 `biome.json` 管理几类检查，且项目所需的规则和文件类型都有覆盖。                   |
+| **ESLint + Prettier** | `eslint src` 按 ESLint 的规则检查，`prettier --check src` 按 Prettier 的约定检查格式。          | 已使用共享配置、框架规则、自定义 ESLint 规则或 Prettier 插件，且这些能力仍是项目需要的。   |
+
+本站的 `pnpm lint` 调用 Oxlint，`pnpm run format:check` 调用 Oxfmt。写作时编辑的是 `.mdx` 文件，其中可以混写 Markdown 和 JSX。Oxfmt 对 JavaScript 和 MDX 走不同的格式化实现，MDX 由内置的 Prettier 处理。因此评估替换时，代码和文档应分别抽样。需要 Prettier 插件的项目也要单独验证，Oxfmt 不直接加载这些插件。[Oxfmt · 文件类型支持（官方，英文）](https://oxc.rs/docs/guide/usage/formatter/language-support) · [Oxfmt · 从 Prettier 迁移（官方，英文）](https://oxc.rs/docs/guide/usage/formatter/migrate-from-prettier)
+
+<details>
+<summary>试一下：用 Oxc 和 Biome 检查同一个文件</summary>
+
+在已有 `package.json` 的练习目录中，把开头的代码存为 `src/price.js`。下面的版本用于复现结果，使用 Node.js 22.23.1 与 pnpm 10 验证。
+
+```bash
+pnpm add -D -E oxlint@1.97.0 oxfmt@0.82.0 @biomejs/biome@2.6.10
+```
+
+先让 Oxfmt 使用单引号。
+
+```json title=".oxfmtrc.json"
+{
+  "singleQuote": true
+}
+```
+
+```bash
+pnpm exec oxfmt --check src/price.js
+pnpm exec oxfmt --write src/price.js
+pnpm exec oxfmt --check src/price.js
+pnpm exec oxlint -D no-unused-vars src/price.js
+```
+
+逐条运行。第一次格式检查会失败，写回后 `"CNY"` 变成了 `'CNY'`，第二次格式检查通过。Oxlint 仍会报告 `no-unused-vars`。这里的 `-D` 把该规则设为错误。
+
+现在用 Biome 检查同一个文件。这个版本的 Biome 默认用 Tab 缩进，Oxfmt 默认用空格。换工具时，连这类默认值也可能造成全仓格式差异。在这里把缩进和引号对齐，并明确将未使用的变量视为错误。
+
+```json title="biome.json"
+{
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUnusedVariables": "error"
+      }
+    }
+  }
+}
+```
+
+```bash
+pnpm exec biome check src/price.js
+```
+
+Biome 接受当前的引号样式，同时报告 `lint/correctness/noUnusedVariables`。删掉变量声明，再用两套工具检查，结果都能通过。规则名称对应的是这里的同一种问题，迁移时仍应核对严重级别和规则选项。[Biome · CLI（官方，英文）](https://biomejs.dev/reference/cli/) · [Biome · noUnusedVariables（官方，英文）](https://biomejs.dev/linter/rules/no-unused-variables/javascript/)
+
+</details>
+
+## 3. 保存、提交和 CI 各自查什么
+
+`git add` 把选中的内容放进**暂存区**，下一次提交用的就是这份快照。Git 可以在提交前运行 `pre-commit` **钩子**（hook）。项目可以在钩子里通过 `lint-staged`，把匹配的暂存文件路径传给项目的检查命令。[Git · pre-commit（官方，英文）](https://git-scm.com/docs/githooks#_pre_commit)
+
+以 Oxc 为例，在练习仓库运行 `pnpm add -D -E lint-staged@17.0.7`，再添加下面的配置。暂存修改后，运行 `pnpm exec lint-staged` 可以先手动确认效果。要让它随提交自动执行，再接到项目的 Git 钩子。
+
+```json title=".lintstagedrc.json"
+{
+  "src/**/*.js": ["oxfmt --write", "oxlint -D no-unused-vars"]
+}
+```
+
+两条命令按顺序作用于匹配的文件。任务成功后，格式化结果会写回暂存区。即使你只暂存了一个文件的部分改动，`lint-staged` 默认也会先隐藏剩余改动，任务结束后再恢复。用 `git diff --staged` 可以看到最终要提交的内容。[lint-staged · 顺序执行多条命令（官方，英文）](https://github.com/lint-staged/lint-staged#running-multiple-commands-in-a-sequence)
+
+| 位置                              | 检查范围                                               | 结果不同的时候先查什么                                                     |
+| --------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------- |
+| 编辑器保存时                      | 一般检查当前文件，也可能自动写回。                     | 编辑器用的是哪个工具和项目配置？同一种文件只指定一个默认格式化工具。       |
+| 提交前                            | 上述配置检查已暂存且匹配的文件。                       | 报错文件是否已暂存？钩子是否接入？                                         |
+| [CI](/chapter-06/ci-and-delivery) | 在提交版本上按项目脚本指定的范围检查，例如整个 `src`。 | 核对失败命令、工作目录和锁文件。格式检查用只读模式，例如 `oxfmt --check`。 |
+
+团队可以把实际的命令放进 `package.json`，让本地和 CI 都通过同一批脚本运行。迁移期间也继续跑原有的类型检查和测试。
+
+## 4. 迁移前怎么知道规则有没有丢
+
+例如，旧仓库用 ESLint 禁止业务代码直接导入另一模块的内部文件，还用 Prettier 格式化文档。要试 Oxc 或 Biome，可以先在一个目录并行跑新旧检查。按以下顺序判断能否切换。
+
+1. **试跑一条必须拦截的规则。** 在试验分支故意写一次越界导入，确认新工具也会报错且以非零状态退出。仅用通过检查的代码做试验，无法发现规则静默失效。若暂时缺少等价规则，可以继续用 ESLint 运行这一条。
+2. **抽样检查真实文件。** 选几种项目正在用的文件，例如 TSX 和 MDX，同时放一个生成文件作对照，确认该查的文件进了检查、该忽略的文件仍被忽略。对比格式差异，决定哪些变更可以单独提交。
+3. **用同一个提交比较耗时。** 在相同的运行环境和检查范围内分别跑新旧命令，明确有没有包含类型信息、缓存是否命中。记录耗时和诊断，再同步更新编辑器、提交钩子和 CI 的入口。
+
+项目用 ESLint 的**扁平配置**（flat config，例如 `eslint.config.mjs`）时，两套新工具都有配置迁移入口。迁移工具能帮助转换受支持的规则和选项。试跑仍然要覆盖团队真正依赖的规则、插件和目录边界。[Oxlint · 从 ESLint 迁移（官方，英文）](https://oxc.rs/docs/guide/usage/linter/migrate-from-eslint) · [Biome · 从现有工具迁移（官方，英文）](https://biomejs.dev/installation/migrate-from-other-tools/)
