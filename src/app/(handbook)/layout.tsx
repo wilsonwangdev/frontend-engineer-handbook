@@ -58,7 +58,7 @@ export default async function HandbookLayout({ children }: { children: React.Rea
 
       <div className="handbook-container handbook-shell mx-auto grid grid-cols-1 gap-8 px-4 py-6 sm:px-6 sm:py-10 md:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_14rem]">
         <aside className="handbook-aside hidden md:block">
-          <div className="sticky top-20">
+          <div className="handbook-aside-scroll sticky top-[var(--sidebar-top)] overflow-y-auto overscroll-y-contain p-1 [--sidebar-top:5rem] [max-block-size:calc(100dvb-var(--sidebar-top)-1rem)] [scrollbar-gutter:stable]">
             <Sidebar tree={tree} paths={paths} />
           </div>
         </aside>
