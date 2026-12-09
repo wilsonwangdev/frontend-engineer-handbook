@@ -90,7 +90,7 @@ SPEC-0001 确定了手册的范围（精编、三档读者、AI 时代取舍双�
 - Vite 心智模型；esbuild / SWC / Rollup 角色
 - Monorepo 基础（Turborepo / pnpm workspace）
 - CI/CD 基础：GitHub Actions 实操
-- 代码规范自动化：ESLint flat config + Prettier + lint-staged
+- 代码规范自动化：以 Oxlint、Oxfmt 和 Biome 比较选型与迁移，保留 ESLint 和 Prettier 作为对照，串联提交钩子和 CI
 - 不进主干：Webpack 详细配置（概念保留，配置委托 AI）
 
 #### 第 7 章 质量与交付
