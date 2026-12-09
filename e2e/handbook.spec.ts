@@ -26,6 +26,27 @@ test.describe("handbook chapters", () => {
     await expect(page).toHaveURL(/chapter-01/);
   });
 
+  test("矮屏下左侧目录可以独立滚动", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 480 });
+    await page.goto("/chapter-04/modules");
+
+    const sidebar = page.getByRole("navigation", { name: "章节导航" });
+    const lastLink = sidebar.getByRole("link").last();
+    await expect(sidebar).toBeVisible();
+    await page.evaluate(() => scrollTo({ top: 240, behavior: "instant" }));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(240);
+    await expect(lastLink).not.toBeInViewport();
+
+    await sidebar.hover({ position: { x: 60, y: 100 } });
+    await page.mouse.wheel(0, 4000);
+    await expect(lastLink).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(240);
+
+    await page.mouse.wheel(0, -4000);
+    await expect(sidebar.getByRole("link").first()).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(240);
+  });
+
   test("prev/next navigation works", async ({ page }) => {
     await page.goto("/chapter-00");
     await page.getByRole("link", { name: /下一节.*AI 时代/ }).click();

@@ -1,0 +1,133 @@
+---
+title: 同仓多包与工作区
+chapter: 6
+section: 3
+description: 判断什么时候值得拆包，学会用 pnpm 工作区连接本地依赖并找出受影响的应用
+tier: essential
+paths:
+  sequential: 34
+  reading: [beginner, intermediate, senior]
+---
+
+商品页和后台都要显示价格。起初，把格式化函数放在应用的 `src/` 里就够了。后来后台变成一个单独部署的应用，两个应用各有安装和构建命令。现在改一次价格显示规则，怎样让两个应用都用到新代码，又怎样知道该测哪些应用？
+
+这一节解决三个问题：代码什么时候值得拆成包，包管理器怎样找到同仓的依赖，改完共享包后怎样找到要验证的应用。示例用包管理器 pnpm 10 和 Node.js，无需安装前端框架。命令和配置于 2026-12-09 核对。
+
+## 1. 从目录走到包，什么时候值得拆
+
+**包**是一个可以声明名称、依赖、脚本和导入入口的单元，通常由自己的 `package.json` 描述。一个应用中的多个页面共用价格函数时，先用一个普通模块。等到第二个独立应用也需要这套规则，可以让两个应用通过同一个包名使用它，并分别构建和部署。
+
+| 你遇到的情况                                         | 先怎么组织                                                                 |
+| ---------------------------------------------------- | -------------------------------------------------------------------------- |
+| 同一个应用的多个页面共用代码                         | 先在应用内提取模块，保持原有的安装和构建入口。                             |
+| 多个应用要共享代码，而且经常一起修改和验证           | 可以把共享代码提取成包，让各应用声明依赖，并在同一个提交里修改包和使用方。 |
+| 应用需要各自控制访问权限，或独立接受其他项目的新版本 | 可以保留独立仓库，通过它们约定的版本和发布流程消费共享包。                 |
+
+一个 Git 仓库管理多个应用或包，常称为 **monorepo**（单一仓库）。**工作区**（workspace）是包管理器识别和管理这些包的范围。它可以统一安装、管理锁文件，并让包名指向同仓的包。是否分别部署、发不发包，仍由项目的交付方式决定。[pnpm 工作空间（官方，中文）](https://pnpm.io/zh/10.x/workspaces)
+
+## 2. 同仓的包，怎么通过包名导入
+
+以商店应用和价格包为例。常见的约定是把可部署的应用放到 `apps/`，把供多个应用使用的包放到 `packages/`。pnpm 按仓库根目录的 `pnpm-workspace.yaml` 查找成员：
+
+```yaml title="pnpm-workspace.yaml"
+packages:
+  - apps/*
+  - packages/*
+```
+
+价格包的 `name` 决定它叫什么，`exports` 中的 `.` 决定从包名导入时读取哪个文件。应用在自己的 `dependencies` 里声明它，`workspace:*` 要求 pnpm 使用当前工作区里同名的包。找不到时，安装会报错，便于发现拼错的包名或遗漏的工作区目录。[pnpm 工作空间协议（官方，中文）](https://pnpm.io/zh/10.x/workspaces#工作空间协议-workspace)
+
+```json title="apps/store/package.json 中的依赖"
+{
+  "dependencies": {
+    "@demo/price": "workspace:*"
+  }
+}
+```
+
+```js title="apps/store/index.mjs"
+import { formatPrice } from "@demo/price";
+
+console.log(formatPrice(19.9));
+```
+
+执行根目录的 `pnpm install` 后，pnpm 把应用声明的依赖链接到同仓的价格包。Node.js 执行这段导入时按价格包的 `exports` 找到对应文件。从默认的共享锁文件也能查到该应用选中的本地路径，在示例中显示为 `link:../../packages/price`。同一份锁文件依然分别记录各包的依赖声明，新增依赖时应写到真正使用它的包里。[pnpm 共享锁文件设置（官方，中文）](https://pnpm.io/zh/10.x/workspaces#sharedworkspacelockfile)
+
+<details>
+<summary>试一下：改共享包，再运行同一个应用</summary>
+
+在一个新目录创建上面的 `pnpm-workspace.yaml` 和 `apps/store/index.mjs`，再按下方文件名补齐示例。根目录的 `private` 用于防止这个实验项目被误发到包注册表。
+
+```json title="package.json"
+{
+  "name": "workspace-demo",
+  "private": true
+}
+```
+
+```json title="apps/store/package.json"
+{
+  "name": "@demo/store",
+  "private": true,
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "@demo/price": "workspace:*"
+  }
+}
+```
+
+```json title="packages/price/package.json"
+{
+  "name": "@demo/price",
+  "version": "1.0.0",
+  "private": true,
+  "exports": {
+    ".": "./index.mjs"
+  }
+}
+```
+
+```js title="packages/price/index.mjs"
+export function formatPrice(amount) {
+  return "¥" + amount.toFixed(2);
+}
+```
+
+从根目录运行：
+
+```bash
+pnpm install
+pnpm --filter @demo/store run start
+```
+
+应用会输出 `¥19.90`。把价格包里的 `"¥"` 改成 `"CNY "`，再跑同一条 `start` 命令，会看到 `CNY 19.90`。这个例子直接导出源码，应用每次启动都能读到变更。实际项目也可能导出 `dist/` 里的文件，这时要先重新构建共享包。
+
+</details>
+
+## 3. 改了一个包，应该跑谁的检查
+
+`--filter` 让 pnpm 在工作区里选择包。`list --depth -1` 只列出选中的工作区项目，省略它们各自的依赖树。遇到两个方向时，可以先问自己是要找「这个应用需要谁」，还是找「谁会被这个共享包的变化影响」。
+
+| 要选哪些包                         | 从根目录怎么写                                   |
+| ---------------------------------- | ------------------------------------------------ |
+| 只选商店应用                       | `pnpm --filter @demo/store run start`            |
+| 找商店依赖的工作区包，准备构建商店 | `pnpm --filter '@demo/store...' list --depth -1` |
+| 找依赖价格包的应用，准备做回归验证 | `pnpm --filter '...@demo/price' list --depth -1` |
+
+在示例中，两个带省略号的命令都会列出商店和价格包。再加一个依赖价格包的后台后，按商店找依赖仍只选商店和价格包，按价格包找使用方则会多选后台。改共享包时，把省略号写在包名前，先列出要检查的范围，再运行仓库定义的脚本。依赖关系来自包清单。跨目录直接导入另一个包的私有文件会绕开这份声明，工具也无法从清单推断出这条关系。[pnpm 筛选工作区包（官方，中文）](https://pnpm.io/zh/10.x/filtering)
+
+## 4. 链接成功了，为什么还会报找不到文件
+
+假如价格包的入口改成 `./dist/index.js`，商店启动时报找不到文件。先确认安装是否成功，再看三项证据：
+
+1. **安装阶段就失败。** 核对应用声明的包名，并检查 `pnpm-workspace.yaml` 是否覆盖共享包的路径。比如示例漏掉 `packages/*` 时，工作区就找不到 `@demo/price`。
+2. **包已经链接，入口文件不存在。** 对照共享包的 `exports` 与实际文件。若它指向 `dist/`，检查共享包的构建脚本，并在启动应用之前生成该入口。
+3. **入口存在，应用读到旧行为。** 检查该文件是源码还是上次构建留下的产物。对照本次执行的命令与实际导入的文件，然后重新构建并验证应用。
+
+若项目的各个包已定义 `build` 脚本，可以从根目录运行 `pnpm -r run build`。在依赖关系没有循环时，pnpm 默认先构建依赖包，再构建使用方。[pnpm 递归执行（官方，中文）](https://pnpm.io/zh/10.x/cli/recursive)
+
+跨包任务逐渐增多以后，可以用 Turborepo 描述任务之间的先后关系，并缓存 `dist/` 等可重用的产物。启用缓存时，要把会影响构建结果的文件、配置和环境变量纳入判断。[Turborepo 任务配置（官方，英文）](https://turborepo.dev/docs/crafting-your-repository/configuring-tasks)
+
+接手一个工作区时，先从一个应用的 `dependencies` 找到共享包，再查入口指向源码还是构建产物。改共享包后，沿依赖反方向找使用方，选一个用户能观察到的结果验证。例如价格样式有变化时，同时检查商品页和后台的价格显示。

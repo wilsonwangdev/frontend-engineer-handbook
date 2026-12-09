@@ -207,6 +207,19 @@
     display: none !important;
   }
 
+  .handbook-aside-scroll {
+    --sidebar-scroll-shadow: color-mix(in oklch, var(--color-fg-muted) 18%, transparent);
+    /* 随目录滚动的底色在首尾盖住对应的阴影。 */
+    background:
+      linear-gradient(var(--color-bg) 45%, transparent) top / 100% 1.5rem no-repeat local,
+      linear-gradient(transparent, var(--color-bg) 55%) bottom / 100% 1.5rem no-repeat local,
+      radial-gradient(farthest-side at 50% 0, var(--sidebar-scroll-shadow), transparent) top / 100%
+        0.625rem no-repeat,
+      radial-gradient(farthest-side at 50% 100%, var(--sidebar-scroll-shadow), transparent) bottom /
+        100% 0.625rem no-repeat,
+      var(--color-bg);
+  }
+
   .prose-cn {
     max-width: var(--handbook-prose-max);
     line-height: 1.85;

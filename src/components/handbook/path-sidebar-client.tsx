@@ -32,7 +32,7 @@ export function PathSidebarClient({ paths }: { paths: Record<ReadingPathId, Read
           {currentIdx >= 0 ? currentIdx + 1 : "?"}/{total}
         </span>
       </div>
-      <ol className="space-y-0.5 max-h-[calc(100vh-11rem)] overflow-y-auto">
+      <ol className="space-y-0.5">
         {path.sections.map((s, i) => {
           const isCurrent = s.url === pathname;
           return (
