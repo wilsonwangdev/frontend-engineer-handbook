@@ -1,0 +1,15 @@
+{
+  "name": "handbook-checkout-testing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run tests/unit",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

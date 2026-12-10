@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { strFromU8, unzipSync } from "fflate";
 
 test("手册实验先展示本地文件，点击后才打开在线项目", async ({ page }) => {
   const requests: string[] = [];
@@ -71,6 +73,44 @@ test("子目录箭头和文件夹图标跟随自己的展开状态", async ({ pa
   await expect(childArrow).toHaveCSS("rotate", "90deg");
   await expect(child.locator(".lucide-folder-open")).toBeVisible();
 });
+
+for (const { path, id, entry, text } of [
+  {
+    path: "/chapter-07/testing-strategy",
+    id: "testing-strategy",
+    entry: "tests/e2e/checkout.spec.mjs",
+    text: "应付 ¥90.00",
+  },
+  {
+    path: "/chapter-07/type-checking",
+    id: "type-checking",
+    entry: "src/price.ts",
+    text: 'formatPrice("12.99")',
+  },
+  {
+    path: "/chapter-06/ci-and-delivery",
+    id: "ci-and-delivery",
+    entry: ".github/workflows/ci.yml",
+    text: "name: Web CI",
+  },
+]) {
+  test(`${id} 的 ZIP 保留目录与练习文件名`, async ({ page }) => {
+    await page.goto(path);
+    const archive = page.getByRole("link", { name: "下载完整示例（ZIP）" });
+    const pending = page.waitForEvent("download");
+    await archive.click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe(`${id}.zip`);
+
+    const files = unzipSync(await readFile(await download.path()));
+    const prefix = `${id}/`;
+    const source = files[prefix + entry];
+    if (!source) throw new Error(`Missing ZIP entry: ${prefix + entry}`);
+    expect(strFromU8(source)).toContain(text);
+    expect(files[prefix + "package.json"]).toBeDefined();
+    expect(files[prefix + entry + ".txt"]).toBeUndefined();
+  });
+}
 
 for (const width of [390, 820, 1440]) {
   test(`${width}px 下实验源码区固定高度并在面板内滚动`, async ({ page }) => {

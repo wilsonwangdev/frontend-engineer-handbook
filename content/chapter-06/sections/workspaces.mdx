@@ -35,7 +35,7 @@ paths:
 
 用「在 StackBlitz 新标签页打开」进入独立编辑器。在线环境用自带的 pnpm 生成临时项目的锁文件。等终端首次输出 `¥19.90` 后，打开 `packages/price/index.mjs`，把 `"¥"` 改成 `"CNY "`，再运行 `pnpm --filter @demo/store run start`，就能看到 `CNY 19.90`。
 
-在本地用 pnpm 10 时，先从示例根目录执行 `pnpm install --frozen-lockfile`，随后用 `pnpm --filter @demo/store run start` 运行商店应用。
+在本地用 pnpm 10 时，点「下载完整示例（ZIP）」，解压后进入 `workspaces` 目录。先执行 `pnpm install --frozen-lockfile`，随后用 `pnpm --filter @demo/store run start` 运行商店应用。
 
 这个例子直接导出源码，应用每次启动都能读到变更。实际项目也可能导出 `dist/` 里的文件，这时要先重新构建共享包。
 
