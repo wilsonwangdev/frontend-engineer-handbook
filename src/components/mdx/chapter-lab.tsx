@@ -134,6 +134,30 @@ const labs = {
       },
     ],
   },
+  "testing-strategy": {
+    title: "用两种测试检查同一个结算页",
+    description: "切换价格规则、页面和两套测试，观察它们分别验证什么。",
+    files: [
+      "tests/unit/discount.test.mjs",
+      "tests/e2e/checkout.spec.mjs",
+      "src/discount.mjs",
+      "src/checkout.mjs",
+      "index.html",
+      "playwright.config.mjs",
+      "package.json",
+    ],
+    recordings: [
+      {
+        title: "完整示例",
+        output: "pnpm test → 3 个金额用例通过\npnpm run test:e2e → 1 条结算流程通过",
+      },
+      {
+        title: "故意改坏规则或页面",
+        output:
+          "门槛判断改为 > → Vitest：预期 9000，实际 10000\n删掉页面金额更新 → 3 个单测通过，Playwright：预期 ¥90.00，实际 ¥100.00",
+      },
+    ],
+  },
 } satisfies Record<string, Lab>;
 
 export async function ChapterLab({ id }: { id: keyof typeof labs }) {

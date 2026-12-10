@@ -35,10 +35,8 @@ HTML / CSS / 现代布局（6 节）已完整上线，含 4 个章节内嵌的�
 - [x] ~~**第 5 章 React 与 Next.js**~~（2026-06-07 完整上线，六节齐全）
 - [x] ~~**第 6 章 工程化与构建**~~（五节齐全）
 - [ ] **第 7 章 质量与交付**
-  - **待还的债**：把现有 `e2e/*.spec.ts` 从"具体文字断言"重构为
-    "快照 + 结构断言"，按
-    [SPEC-0005 §二](specs/0005-companion-tracks-and-test-strategy/spec.md)。
-    重构本身就是本章的 case study。
+  - 7.2 用首页路径入口和第 1 章 Tier 标题演示结构断言与小范围快照。后续新增内容页测试沿用
+    [SPEC-0005 §二](specs/0005-companion-tracks-and-test-strategy/spec.md) 的内容与行为区分。
 - [ ] **第 8 章 现代前沿话题**（Wasm / WebGL / WebGPU / Edge / 微前端）
 - [ ] **第 9 章 AI 原生工作流**
 - [ ] **第 10 章 动手实践**（mini bundler / framework / agent-app）

@@ -46,7 +46,7 @@ export const chapterPlan: PlannedChapter[] = [
     type: "chapter",
     published: true,
     url: "/chapter-07",
-    partial: { released: 1, total: 5 },
+    partial: { released: 2, total: 5 },
   },
   { id: "08", title: "现代前沿话题", type: "chapter", published: false },
   { id: "09", title: "AI 原生工作流", type: "chapter", published: false },

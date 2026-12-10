@@ -8,13 +8,14 @@ test.describe("handbook chapters", () => {
     await expect(page.locator('[data-testid="nav-术语表"]')).toBeVisible();
   });
 
-  test("chapter 1 renders the AI delegation table", async ({ page }) => {
+  test("chapter 1 renders four delegation tiers", async ({ page }) => {
     await page.goto("/chapter-01");
-    await expect(
-      page.getByRole("heading", { name: "AI 时代前端工程师的能力地图", level: 1 }),
-    ).toBeVisible();
-    await expect(page.getByText("Tier 1：完全委托")).toBeVisible();
-    await expect(page.getByText("Tier 4：AI 辅助")).toBeVisible();
+    const article = page.locator("article");
+    await expect(article.getByRole("heading", { level: 1 })).toBeVisible();
+    const tiers = article.getByRole("heading", { level: 3, name: /^Tier [1-4][：:]/ });
+    await expect(tiers).toHaveCount(4);
+    await expect(tiers.first()).toMatchAriaSnapshot("- heading /^Tier 1[：:]/ [level=3]");
+    await expect(tiers.last()).toMatchAriaSnapshot("- heading /^Tier 4[：:]/ [level=3]");
   });
 
   test("sidebar lists chapters and supports navigation", async ({ page }) => {

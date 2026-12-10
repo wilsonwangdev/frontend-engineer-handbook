@@ -4,10 +4,12 @@ import AxeBuilder from "@axe-core/playwright";
 test.describe("home page", () => {
   test("renders title and learning path cards", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "前端工程师手册" })).toBeVisible();
-    await expect(page.getByText("系统学习")).toBeVisible();
-    await expect(page.getByText("按需查阅")).toBeVisible();
-    await expect(page.getByText("实践驱动")).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+    const enabledPaths = main
+      .locator('a[href="/chapter-00"]')
+      .filter({ has: page.getByRole("heading", { level: 3 }) });
+    await expect(enabledPaths).toHaveCount(2);
   });
 
   test("CTA「开始阅读」navigates to chapter-00", async ({ page }) => {
