@@ -1,0 +1,3 @@
+{
+  "src/**/*.js": ["oxfmt --write", "oxlint -D no-unused-vars"]
+}

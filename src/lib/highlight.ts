@@ -12,11 +12,28 @@ import { codeToHtml } from "shiki";
  * 包到 "use cache" 让结果作为构建产物缓存——code 字符串稳定时
  * 命中即返回，零运行时高亮开销。
  */
-export async function highlightCode(code: string, lang: string): Promise<string> {
+export async function highlightCode(
+  code: string,
+  lang: string,
+  output: "block" | "code" = "block",
+): Promise<string> {
   "use cache";
   return codeToHtml(code, {
     lang,
     themes: { light: "github-light", dark: "github-dark" },
     defaultColor: false,
+    transformers:
+      output === "code"
+        ? [
+            {
+              pre(node) {
+                const [codeElement] = node.children;
+                if (codeElement?.type === "element" && codeElement.tagName === "code") {
+                  return codeElement;
+                }
+              },
+            },
+          ]
+        : [],
   });
 }

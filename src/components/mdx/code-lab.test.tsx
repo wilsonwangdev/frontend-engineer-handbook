@@ -42,8 +42,12 @@ describe("CodeLab", () => {
       root.render(
         <CodeLab
           project={project}
+          online="embedded"
           entryFile="package.json"
-          sourceDirectory="/labs/frozen-lockfile"
+          downloads={{
+            "package.json": "/labs/frozen-lockfile/package.json",
+            "pnpm-lock.yaml": "/labs/frozen-lockfile/pnpm-lock.yaml",
+          }}
           recordings={[{ title: "清单已修改", output: "ERR_PNPM_OUTDATED_LOCKFILE" }]}
         />,
       ),
@@ -96,5 +100,33 @@ describe("CodeLab", () => {
       openFile: "package.json",
       view: "default",
     });
+  });
+
+  it.each([
+    { mode: undefined, newTab: false },
+    { mode: "new-tab" as const, newTab: true },
+  ])("按模式 $mode 提供运行入口，可下载原文件名", ({ mode, newTab }) => {
+    act(() =>
+      root.render(
+        <CodeLab
+          key="local"
+          project={{
+            title: "本地类型检查",
+            description: "查看触发类型错误的源码。",
+            files: { "src/price.ts": 'formatPrice("12.99");' },
+          }}
+          entryFile="src/price.ts"
+          online={mode}
+          downloads={{ "src/price.ts": "/labs/type-checking/src/price.ts.txt" }}
+          recordings={[{ title: "类型错误", output: "TS2345" }]}
+        />,
+      ),
+    );
+    const download = container.querySelector('a[download="price.ts"]');
+    expect(download?.getAttribute("href")).toBe("/labs/type-checking/src/price.ts.txt");
+    expect(container.textContent).toContain("TS2345");
+    expect(container.textContent).not.toContain("打开在线实验");
+    expect(container.textContent?.includes("在 StackBlitz 新标签页打开")).toBe(newTab);
+    expect(sdk.embedProject).not.toHaveBeenCalled();
   });
 });

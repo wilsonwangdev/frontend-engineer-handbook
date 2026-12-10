@@ -27,84 +27,17 @@ paths:
 
 ## 2. 同仓的包，怎么通过包名导入
 
-以商店应用和价格包为例。常见的约定是把可部署的应用放到 `apps/`，把供多个应用使用的包放到 `packages/`。pnpm 按仓库根目录的 `pnpm-workspace.yaml` 查找成员：
+以商店应用和价格包为例。常见的约定是把应用放到 `apps/`，把共享包放到 `packages/`。在下方先打开 `pnpm-workspace.yaml`，看 pnpm 怎样匹配这两个目录。
 
-```yaml title="pnpm-workspace.yaml"
-packages:
-  - apps/*
-  - packages/*
-```
+对照两个包的 `package.json`。价格包的 `name` 是 `@demo/price`，`exports` 中的 `.` 指定了从包名导入时读取的文件。商店应用用 `workspace:*` 声明依赖，要求 pnpm 使用当前工作区内的同名包。安装后，锁文件会在应用的依赖下记录 `link:../../packages/price`。[pnpm 工作空间协议（官方，中文）](https://pnpm.io/zh/10.x/workspaces#工作空间协议-workspace) · [pnpm 共享锁文件设置（官方，中文）](https://pnpm.io/zh/10.x/workspaces#sharedworkspacelockfile)
 
-价格包的 `name` 决定它叫什么，`exports` 中的 `.` 决定从包名导入时读取哪个文件。应用在自己的 `dependencies` 里声明它，`workspace:*` 要求 pnpm 使用当前工作区里同名的包。找不到时，安装会报错，便于发现拼错的包名或遗漏的工作区目录。[pnpm 工作空间协议（官方，中文）](https://pnpm.io/zh/10.x/workspaces#工作空间协议-workspace)
+<ChapterLab id="workspaces" />
 
-```json title="apps/store/package.json 中的依赖"
-{
-  "dependencies": {
-    "@demo/price": "workspace:*"
-  }
-}
-```
+用「在 StackBlitz 新标签页打开」进入独立编辑器。在线环境用自带的 pnpm 生成临时项目的锁文件。等终端首次输出 `¥19.90` 后，打开 `packages/price/index.mjs`，把 `"¥"` 改成 `"CNY "`，再运行 `pnpm --filter @demo/store run start`，就能看到 `CNY 19.90`。
 
-```js title="apps/store/index.mjs"
-import { formatPrice } from "@demo/price";
+在本地用 pnpm 10 时，先从示例根目录执行 `pnpm install --frozen-lockfile`，随后用 `pnpm --filter @demo/store run start` 运行商店应用。
 
-console.log(formatPrice(19.9));
-```
-
-执行根目录的 `pnpm install` 后，pnpm 把应用声明的依赖链接到同仓的价格包。Node.js 执行这段导入时按价格包的 `exports` 找到对应文件。从默认的共享锁文件也能查到该应用选中的本地路径，在示例中显示为 `link:../../packages/price`。同一份锁文件依然分别记录各包的依赖声明，新增依赖时应写到真正使用它的包里。[pnpm 共享锁文件设置（官方，中文）](https://pnpm.io/zh/10.x/workspaces#sharedworkspacelockfile)
-
-<details>
-<summary>试一下：改共享包，再运行同一个应用</summary>
-
-在一个新目录创建上面的 `pnpm-workspace.yaml` 和 `apps/store/index.mjs`，再按下方文件名补齐示例。根目录的 `private` 用于防止这个实验项目被误发到包注册表。
-
-```json title="package.json"
-{
-  "name": "workspace-demo",
-  "private": true
-}
-```
-
-```json title="apps/store/package.json"
-{
-  "name": "@demo/store",
-  "private": true,
-  "scripts": {
-    "start": "node index.mjs"
-  },
-  "dependencies": {
-    "@demo/price": "workspace:*"
-  }
-}
-```
-
-```json title="packages/price/package.json"
-{
-  "name": "@demo/price",
-  "version": "1.0.0",
-  "private": true,
-  "exports": {
-    ".": "./index.mjs"
-  }
-}
-```
-
-```js title="packages/price/index.mjs"
-export function formatPrice(amount) {
-  return "¥" + amount.toFixed(2);
-}
-```
-
-从根目录运行：
-
-```bash
-pnpm install
-pnpm --filter @demo/store run start
-```
-
-应用会输出 `¥19.90`。把价格包里的 `"¥"` 改成 `"CNY "`，再跑同一条 `start` 命令，会看到 `CNY 19.90`。这个例子直接导出源码，应用每次启动都能读到变更。实际项目也可能导出 `dist/` 里的文件，这时要先重新构建共享包。
-
-</details>
+这个例子直接导出源码，应用每次启动都能读到变更。实际项目也可能导出 `dist/` 里的文件，这时要先重新构建共享包。
 
 ## 3. 改了一个包，应该跑谁的检查
 

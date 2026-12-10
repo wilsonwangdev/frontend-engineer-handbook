@@ -1,0 +1,12 @@
+{
+  "name": "price-standards-lab",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "lint-staged": "17.0.7",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0"
+  },
+  "packageManager": "pnpm@10.33.0"
+}

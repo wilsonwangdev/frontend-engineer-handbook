@@ -1,0 +1,4 @@
+export function formatPrice(cents) {
+  const currency = "CNY";
+  return (cents / 100).toFixed(2);
+}

@@ -1,0 +1,15 @@
+{
+  "name": "vite-delivery-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "node --test test/title.test.mjs",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "8.4.2"
+  },
+  "packageManager": "pnpm@10.33.0"
+}
