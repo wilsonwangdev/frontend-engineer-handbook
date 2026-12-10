@@ -1,0 +1,91 @@
+---
+title: 类型检查如何进入交付流程
+chapter: 7
+section: 1
+description: 复现构建通过却存在类型错误的情况，把类型检查接进本地开发和 CI
+tier: essential
+paths:
+  sequential: 38
+  reading: [beginner, intermediate, senior]
+---
+
+你改了结算页的价格显示。编辑器给 `"12.99"` 画了红线，因为价格函数接收的是数字。终端却说构建成功。等你打开构建后的页面，价格没出来，控制台提示 `toFixed is not a function`。
+
+这一节先复现这三个结果，再看项目怎样把类型检查接进发布流程，以及哪些数据仍需要在页面运行时检查。
+
+## 1. 为什么构建成功，页面还是会报错
+
+下面的函数用 `toFixed(2)` 把数字表示成两位小数。调用方传了字符串，JavaScript 执行到 `toFixed` 时就会报错。
+
+<ChapterLab id="type-checking" />
+
+| 你看到的结果                | 哪一步产生的                            | 它能说明什么                                     |
+| --------------------------- | --------------------------------------- | ------------------------------------------------ |
+| 编辑器给参数画红线          | TypeScript 检查函数声明和实际传入的值。 | `string` 参数与函数要求的 `number` 不匹配。      |
+| `vite build` 生成了 `dist/` | Vite 转换并打包源码。                   | 类型注解被移除，源码能够变成 JavaScript 产物。   |
+| 浏览器报 `TypeError`        | 浏览器执行打包后的代码。                | 当前执行路径把字符串交给了要调用数字方法的函数。 |
+
+从 TypeScript 源码生成 JavaScript 的过程常叫**转译**（transpilation）。像 `: number` 这样的类型注解会在转译时移除。以 Vite 8 为例，默认的 TypeScript 转换流程负责生成可运行的 JavaScript，类型检查可以由独立的 `tsc` 命令完成。项目自己配置的构建脚本也可以先跑类型检查，再调用 Vite。[Vite · TypeScript 转换与检查（官方，英文）](https://vite.dev/guide/features#transpile-only)
+
+<details>
+<summary>试一下：同一份代码，构建通过而类型检查失败</summary>
+
+在本地按文件树的路径放好示例文件，运行 `pnpm install`。示例使用 Node.js 22.23.1、pnpm 10、Vite 8.4.2 和 TypeScript 7.0.2。
+
+先打开 `index.html`，找到加载价格脚本的 `script`。再打开 `tsconfig.json`，`include` 指定检查 `src`，`strict` 打开严格类型检查。
+
+```bash
+pnpm exec vite build
+pnpm exec tsc --noEmit
+pnpm exec vite preview --port 4191 --strictPort
+```
+
+逐条运行。`vite build` 生成 `dist/`，第二条返回 `TS2345`，指向传错类型的参数。第三条启动预览后，打开 `http://localhost:4191`，浏览器控制台会报告 `TypeError`。把调用改成 `formatPrice(12.99)`，重新检查和构建，再刷新页面，就能看到 `¥12.99`。
+
+</details>
+
+## 2. 怎样让类型错误挡住一次坏提交
+
+在使用单份 `tsconfig.json` 的项目里，可以把检查命令写进 `package.json`。`--noEmit` 让 TypeScript 只检查项目，不写出 JavaScript 或声明文件。错误会让命令以非零状态退出，CI 可以据此把这一步标记为失败。[TypeScript · tsc 命令选项（官方，英文）](https://www.typescriptlang.org/docs/handbook/compiler-options)
+
+```json title="package.json（scripts 部分）"
+{
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "build": "vite build"
+  }
+}
+```
+
+编辑器用于即时反馈。本地提交前可以运行 `pnpm run type-check`。在 [CI](/chapter-06/ci-and-delivery) 里，把同一脚本放到独立步骤，并让发布构建依赖检查通过。这样团队能直接从步骤名看出是类型错误还是构建失败。
+
+如果手上的项目使用 Vite 的 React + TypeScript 模板，可能已经是 `tsc -b && vite build`。其中 `-b` 是 TypeScript 的构建模式，能按项目引用检查多个配置所描述的项目。排查时先读已有的脚本和配置，确认检查覆盖了应用和构建配置等需要检查的文件。[Vite · React + TypeScript 模板脚本（官方，英文）](https://github.com/vitejs/vite/blob/main/packages/create-vite/template-react-ts/package.json)
+
+## 3. 接口返回了字符串，类型检查为什么没有拦住
+
+试想 `"12.99"` 来自接口 JSON。有人用 `as { amount: number }` 告诉编译器按数值处理该字段。TypeScript 会信任这条**类型断言**，转译时会移除它，接口返回的值依旧是字符串。[TypeScript · 类型断言（官方，英文）](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-assertions)
+
+更适合的位置是在收到数据时做检查。先把解析结果当作 `unknown`，也就是形状尚未确认的值，再用 JavaScript 确认字段能否交给价格函数。下面这段可替换练习中最后一行。
+
+```ts
+const data: unknown = JSON.parse('{"amount":"12.99"}');
+
+if (
+  typeof data === "object" &&
+  data !== null &&
+  "amount" in data &&
+  typeof data.amount === "number"
+) {
+  document.body.textContent = formatPrice(data.amount);
+} else {
+  document.body.textContent = "价格暂不可用";
+}
+```
+
+这段代码的类型检查可以通过。构建后，字段是字符串时，页面显示「价格暂不可用」。把 JSON 改成 `{"amount":12.99}`，页面就会显示 `¥12.99`。更复杂的接口可以把规则集中写成一份校验定义，参见[类型设计中的运行时验证](/chapter-04/typescript-design#4-类型边界与运行时验证)。
+
+## 4. 升级 TypeScript 后，怎样确认检查仍然有效
+
+TypeScript 7.0 把编译器移植到 Go，稳定版仍通过 `typescript` 包提供 `tsc`。编译器升级前先核对框架的检查命令、编辑器和依赖 TypeScript API 的工具，再用同一仓库、同一套检查范围比较耗时与诊断。[Microsoft · TypeScript 7.0 发布说明（官方，英文）](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
+
+在试验分支把 `formatPrice(12.99)` 临时改回字符串参数。能在预期的类型检查步骤看到失败，再撤回这行。用时缩短和错误能被拦住是两件事，迁移验收要分别核对。

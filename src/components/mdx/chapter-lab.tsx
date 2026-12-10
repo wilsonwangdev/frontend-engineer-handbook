@@ -121,6 +121,19 @@ const labs = {
       },
     ],
   },
+  "type-checking": {
+    title: "构建通过，类型检查失败",
+    description: "切换价格函数、配置与页面入口，核对 Vite 和 TypeScript 分别处理什么。",
+    files: ["src/price.ts", "index.html", "tsconfig.json", "package.json"],
+    textFixtures: ["src/price.ts"],
+    recordings: [
+      {
+        title: "同一份源码分别运行构建和类型检查",
+        output:
+          "vite build → dist/index.html（退出码 0）\ntsc --noEmit → TS2345（退出码 1）\n加载构建产物 → TypeError（toFixed is not a function）",
+      },
+    ],
+  },
 } satisfies Record<string, Lab>;
 
 export async function ChapterLab({ id }: { id: keyof typeof labs }) {

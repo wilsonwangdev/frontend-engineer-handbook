@@ -1,0 +1,5 @@
+function formatPrice(amount: number) {
+  return `¥${amount.toFixed(2)}`;
+}
+
+document.body.textContent = formatPrice("12.99");
