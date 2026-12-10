@@ -47,6 +47,10 @@ Vite 在开发时负责把正在编辑的源码送给浏览器，在构建时负
 
 接手项目时，先看这些脚本实际调用什么。例如，项目可能在 `build` 里先跑类型检查，再执行 `vite build`。预览通过后，仍要用正式地址验证部署方式、接口和资源路径。[Vite 的本地构建预览](https://v8.vite.dev/guide/static-deploy#testing-the-app-locally)
 
+打开下方的 `index.html`，沿脚本入口找到 `src/main.ts`。在本地示例目录安装依赖后，分别运行 `pnpm build` 和 `pnpm build --base=/docs/`。每次构建结束就打开 `dist/index.html`，对照两次脚本地址。两条命令都写入同一个 `dist/`，所以先记录第一次的结果，再跑第二次。
+
+<ChapterLab id="vite-build" />
+
 ## 4. 开发正常、部署后有问题，从哪儿查
 
 先用同一份代码重新构建，在本地预览里走一遍出问题的页面和操作。然后在部署环境重复同样的操作。这样能判断第一次看到差异是在构建阶段、本地预览里，还是部署之后。

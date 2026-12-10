@@ -145,21 +145,21 @@
      两套 CSS 变量。默认走 light；本站手动切到暗色（:root[data-theme="dark"]）
      或系统暗色 + 用户未明确指定（:root:not([data-theme="light"])）走 dark。
      选择器要直接命中带 inline style 的 span，不能只靠 data-theme 父节点。
-     两类来源：
+     来源：
        1) rehype-pretty-code 生成的 figure[data-rehype-pretty-code-figure]
-       2) DemoBlock 用 highlightCode() 生成的 .demo-source-code（直接走
+     2) DemoBlock 和 CodeLab 用 highlightCode() 生成的源码（直接走
           shiki codeToHtml，不经 rehype） */
-  :is(figure[data-rehype-pretty-code-figure] [data-theme], .demo-source-code) span {
+  :is(figure[data-rehype-pretty-code-figure] [data-theme], .demo-source-code, .lab-source) span {
     color: var(--shiki-light);
   }
   :root[data-theme="dark"]
-    :is(figure[data-rehype-pretty-code-figure] [data-theme], .demo-source-code)
+    :is(figure[data-rehype-pretty-code-figure] [data-theme], .demo-source-code, .lab-source)
     span {
     color: var(--shiki-dark);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"])
-      :is(figure[data-rehype-pretty-code-figure] [data-theme], .demo-source-code)
+      :is(figure[data-rehype-pretty-code-figure] [data-theme], .demo-source-code, .lab-source)
       span {
       color: var(--shiki-dark);
     }
@@ -478,6 +478,28 @@
     font-size: inherit;
     font-family: inherit;
     color: inherit;
+  }
+
+  .lab-folder[open] > summary > .lab-folder-chevron {
+    rotate: 90deg;
+  }
+  .lab-folder[open] > summary > .lab-folder-closed-icon,
+  .lab-folder:not([open]) > summary > .lab-folder-open-icon {
+    display: none;
+  }
+
+  .lab-source code {
+    counter-reset: lab-line;
+  }
+  .lab-source .line::before {
+    counter-increment: lab-line;
+    content: counter(lab-line) / "";
+    display: inline-block;
+    inline-size: 4ch;
+    margin-inline-end: 1rem;
+    text-align: end;
+    color: var(--color-fg-muted);
+    user-select: none;
   }
 
   /* Skeleton shimmer — used by demo SkeletonCard and any future loading state.

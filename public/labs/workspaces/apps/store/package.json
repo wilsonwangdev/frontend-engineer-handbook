@@ -1,0 +1,10 @@
+{
+  "name": "@demo/store",
+  "private": true,
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "@demo/price": "workspace:*"
+  }
+}

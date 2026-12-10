@@ -17,12 +17,7 @@ paths:
 
 下面的函数把以分为单位的整数格式化成保留两位小数的字符串。传入 `1299`，会得到 `"12.99"`。
 
-```js title="src/price.js"
-export function formatPrice(cents) {
-  const currency = "CNY";
-  return (cents / 100).toFixed(2);
-}
-```
+<ChapterLab id="code-standards" />
 
 | 发现的问题                                               | 谁负责检查                                               | 怎么处理                                             |
 | -------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
@@ -48,19 +43,7 @@ export function formatPrice(cents) {
 <details>
 <summary>试一下：用 Oxc 和 Biome 检查同一个文件</summary>
 
-在已有 `package.json` 的练习目录中，把开头的代码存为 `src/price.js`。下面的版本用于复现结果，使用 Node.js 22.23.1 与 pnpm 10 验证。
-
-```bash
-pnpm add -D -E oxlint@1.97.0 oxfmt@0.82.0 @biomejs/biome@2.6.10
-```
-
-先让 Oxfmt 使用单引号。
-
-```json title=".oxfmtrc.json"
-{
-  "singleQuote": true
-}
-```
+在本地示例目录按文件树还原路径，运行 `pnpm install`。下列命令使用 Node.js 22.23.1 和 pnpm 10 实测，工具版本记录在示例的 `package.json`。先打开 `.oxfmtrc.json`，确认它配置了单引号。
 
 ```bash
 pnpm exec oxfmt --check src/price.js
@@ -71,27 +54,7 @@ pnpm exec oxlint -D no-unused-vars src/price.js
 
 逐条运行。第一次格式检查会失败，写回后 `"CNY"` 变成了 `'CNY'`，第二次格式检查通过。Oxlint 仍会报告 `no-unused-vars`。这里的 `-D` 把该规则设为错误。
 
-现在用 Biome 检查同一个文件。这个版本的 Biome 默认用 Tab 缩进，Oxfmt 默认用空格。换工具时，连这类默认值也可能造成全仓格式差异。在这里把缩进和引号对齐，并明确将未使用的变量视为错误。
-
-```json title="biome.json"
-{
-  "formatter": {
-    "indentStyle": "space"
-  },
-  "javascript": {
-    "formatter": {
-      "quoteStyle": "single"
-    }
-  },
-  "linter": {
-    "rules": {
-      "correctness": {
-        "noUnusedVariables": "error"
-      }
-    }
-  }
-}
-```
+现在用 Biome 检查同一个文件。这个版本的 Biome 默认用 Tab 缩进，Oxfmt 默认用空格。换工具时，连这类默认值也可能造成全仓格式差异。打开文件树的 `biome.json`，可以看到示例对齐了缩进和引号，并明确将未使用的变量视为错误。
 
 ```bash
 pnpm exec biome check src/price.js
@@ -105,13 +68,7 @@ Biome 接受当前的引号样式，同时报告 `lint/correctness/noUnusedVaria
 
 `git add` 把选中的内容放进**暂存区**，下一次提交用的就是这份快照。Git 可以在提交前运行 `pre-commit` **钩子**（hook）。项目可以在钩子里通过 `lint-staged`，把匹配的暂存文件路径传给项目的检查命令。[Git · pre-commit（官方，英文）](https://git-scm.com/docs/githooks#_pre_commit)
 
-以 Oxc 为例，在练习仓库运行 `pnpm add -D -E lint-staged@17.0.7`，再添加下面的配置。暂存修改后，运行 `pnpm exec lint-staged` 可以先手动确认效果。要让它随提交自动执行，再接到项目的 Git 钩子。
-
-```json title=".lintstagedrc.json"
-{
-  "src/**/*.js": ["oxfmt --write", "oxlint -D no-unused-vars"]
-}
-```
+返回上面的文件树，打开 `.lintstagedrc.json`。这个练习用 Oxfmt 写回格式，再用 Oxlint 检查。暂存修改后，运行 `pnpm exec lint-staged` 可以先手动确认效果。要让它随提交自动执行，再接到项目的 Git 钩子。
 
 两条命令按顺序作用于匹配的文件。任务成功后，格式化结果会写回暂存区。即使你只暂存了一个文件的部分改动，`lint-staged` 默认也会先隐藏剩余改动，任务结束后再恢复。用 `git diff --staged` 可以看到最终要提交的内容。[lint-staged · 顺序执行多条命令（官方，英文）](https://github.com/lint-staged/lint-staged#running-multiple-commands-in-a-sequence)
 

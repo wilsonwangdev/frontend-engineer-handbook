@@ -19,7 +19,7 @@ paths:
 
 先在下方切换查看 `package.json` 和 `pnpm-lock.yaml`。打开在线实验后，在预览面板先点一次「运行冻结安装」。再用文件树选中 `package.json`，把 `is-odd` 从 `3.0.1` 改成 `3.0.0`，回到预览面板重跑。两次结果分别是退出码 0 和 `ERR_PNPM_OUTDATED_LOCKFILE`。如果浏览器连不上在线环境，可以直接展开本地实测记录。
 
-<FrozenLockfileLab />
+<ChapterLab id="frozen-lockfile" />
 
 <details>
 <summary>本地复现（终端命令）</summary>

@@ -41,57 +41,13 @@ pnpm build
 
 打开 PR 的 **Checks**（检查），点进 `Web CI` 的运行记录，就能看到三条命令的结果。运行结束后保存下来的文件叫**工件**（artifact），例如站点构建产物和测试报告。构建成功后，在同一次运行的 **Artifacts** 区域里下载 `web-…`，核对里面有没有 `index.html` 和页面资源。要让失败的检查阻止合入，把所需检查加入仓库的合并规则。
 
-<details>
-<summary>试一下：给 Vite 项目加一条检查</summary>
+下方是可放进 Vite 仓库的示例。先打开 `.github/workflows/ci.yml`，再对照 `package.json` 里的脚本和 `pnpm-lock.yaml`。示例用 Node.js 22 和 pnpm 10，配置写法于 2026-12-09 核对。
 
-确认项目根目录已提交 `pnpm-lock.yaml`，`package.json` 有运行一次就退出的 `test` 脚本和输出 `dist/` 的 `build` 脚本。将工作流存到 `.github/workflows/ci.yml`。示例用 Node.js 22 和 pnpm 10，配置写法于 2026-12-09 核对。
+<ChapterLab id="ci-and-delivery" />
 
-```yaml title=".github/workflows/ci.yml"
-name: Web CI
+配置中的 `uses` 引用现成的操作，`run` 执行项目命令。这个项目用 `packageManager` 指定了 pnpm 版本，也可以去掉工作流里的 `version`，让 `pnpm/action-setup` 读取项目配置。
 
-on:
-  pull_request:
-    branches: [main]
-  push:
-    branches: [main]
-
-permissions:
-  contents: read
-
-jobs:
-  verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 10
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-      - name: 安装依赖
-        run: pnpm install --frozen-lockfile
-      - name: 运行测试
-        run: pnpm test
-      - name: 构建站点
-        run: pnpm build
-      - name: 保存构建产物
-        uses: actions/upload-artifact@v6
-        with:
-          name: web-${{ github.sha }}
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
-```
-
-配置中的 `uses` 引用现成的操作，`run` 执行项目命令。项目若已用 `packageManager` 指定 pnpm 版本，可以省去 YAML 里的 `version`，让 `pnpm/action-setup` 读取项目配置。Node.js 版本也应与项目约定一致。
-
-提交配置并打开一个目标为 `main` 的 PR，按上面的步骤核对检查及工件。
-
-</details>
+在本地示例目录运行上面三条命令，可以验证安装、测试和构建。要查看远端作业和工件，把示例文件放进自己的 GitHub 仓库，并打开一个目标为 `main` 的 PR。
 
 ## 3. 本地能跑，为什么 PR 检查还是失败
 
