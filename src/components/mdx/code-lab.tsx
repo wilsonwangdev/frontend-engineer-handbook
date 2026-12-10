@@ -12,6 +12,7 @@ const buttonClass =
 interface CodeLabProps {
   project: Pick<Project, "title" | "description" | "files">;
   entryFile: string;
+  archiveUrl?: string;
   downloads: Record<string, string>;
   highlightedFiles?: Record<string, string>;
   recordings: { title: string; output: string }[];
@@ -80,6 +81,7 @@ function OnlineProject({ project, entryFile }: { project: Project; entryFile: st
 export function CodeLab({
   project,
   entryFile,
+  archiveUrl,
   downloads,
   highlightedFiles,
   recordings,
@@ -105,8 +107,13 @@ export function CodeLab({
           {project.title}
         </h3>
         <p className="text-sm text-fg-muted">{project.description}</p>
-        {onlineProject && (
+        {(archiveUrl || onlineProject) && (
           <div className="flex flex-wrap gap-2">
+            {archiveUrl && (
+              <a href={archiveUrl} download className={buttonClass}>
+                下载完整示例（ZIP）
+              </a>
+            )}
             {online === "embedded" &&
               (session === 0 ? (
                 <button type="button" className={buttonClass} onClick={() => setSession(1)}>
@@ -126,15 +133,17 @@ export function CodeLab({
                   </button>
                 </>
               ))}
-            <button
-              type="button"
-              className={buttonClass}
-              onClick={() =>
-                sdk.openProject(onlineProject, { openFile: entryFile, view: "default" })
-              }
-            >
-              在 StackBlitz 新标签页打开
-            </button>
+            {onlineProject && (
+              <button
+                type="button"
+                className={buttonClass}
+                onClick={() =>
+                  sdk.openProject(onlineProject, { openFile: entryFile, view: "default" })
+                }
+              >
+                在 StackBlitz 新标签页打开
+              </button>
+            )}
           </div>
         )}
       </header>

@@ -11,6 +11,9 @@ importers:
       '@stackblitz/sdk':
         specifier: 1.11.1
         version: 1.11.1
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       gray-matter:
         specifier: ^4.0.3
         version: 4.0.3
@@ -1836,6 +1839,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   find-chrome-bin@2.0.4:
     resolution: {integrity: sha512-iKiqIb7FsA0hwnq0vvDay4RsmHUFLvWVquTb59XVlxfHS68XaWZfEjriF2vTZ3k/plicyKZxMJLqxKt10kSOtQ==}
@@ -4455,6 +4461,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.4):
     optionalDependencies:
       picomatch: 4.0.4
+
+  fflate@0.8.4: {}
 
   find-chrome-bin@2.0.4:
     dependencies:
