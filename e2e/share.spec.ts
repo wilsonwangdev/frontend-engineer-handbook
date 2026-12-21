@@ -10,4 +10,19 @@ test.describe("Share", () => {
     await page.goto("/chapter-05/styling-solutions");
     await expect(page.locator('[data-testid="heading-anchor"]').first()).toBeVisible();
   });
+
+  test("章节引用可直接访问的静态 PNG", async ({ page, request }) => {
+    const chapter = "/chapter-07/testing-strategy";
+    await page.goto(chapter);
+    const imagePath = `/og${chapter}.png`;
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      "content",
+      new RegExp(`${imagePath.replace(".", "\\.")}$`),
+    );
+    const image = await request.get(imagePath);
+    expect(image.ok()).toBe(true);
+    expect(image.headers()["content-type"]).toContain("image/png");
+    const bytes = await image.body();
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630]);
+  });
 });

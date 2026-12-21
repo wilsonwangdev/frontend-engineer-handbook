@@ -64,9 +64,9 @@
 
 技术栈与手册第 5–9 章教学一致，站点功能覆盖第 3 章动画 / View Transitions 教学案例：
 
-- **Next.js 16** + React 19.2 + React Compiler + Cache Components
+- **Next.js 16** + React 19.2 + React Compiler + 静态导出
 - **Tailwind CSS** + OXC 工具链（oxlint + oxfmt）
-- **Turbopack**（开发）+ **Vercel**（部署 + Analytics）
+- **Turbopack**（开发）+ **静态托管**（Vercel 或兼容的静态平台）
 - **MCP**（next-devtools-mcp agent 集成）
 
 站点功能（搜索 / 暗色切换 / 页面过渡 / 阅读进度）本身就是 View Transitions、IntersectionObserver 的教学案例。第 10 章动手实践会直接参照本项目源码做对照分析。

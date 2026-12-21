@@ -36,7 +36,7 @@ export async function ChapterLab({ id }: { id: ChapterLabId }) {
       }}
       entryFile={lab.files[0]}
       online={lab.online}
-      archiveUrl={`/labs/${id}/download`}
+      archiveUrl={`/labs/${id}/${id}.zip`}
       downloads={Object.fromEntries(sources.map(({ name, url }) => [name, url]))}
       highlightedFiles={Object.fromEntries(highlightedFiles)}
       recordings={lab.recordings}

@@ -6,8 +6,10 @@ import {
   type ChapterLabId,
 } from "@/lib/chapter-labs";
 
+export const dynamic = "force-static";
+export const dynamicParams = false;
+
 async function buildArchive(id: ChapterLabId) {
-  "use cache";
   const { sources } = await readChapterLab(id);
   const files = Object.fromEntries(
     sources.map(({ name, contents }) => [`${id}/${name}`, strToU8(contents)]),
@@ -16,12 +18,18 @@ async function buildArchive(id: ChapterLabId) {
 }
 
 export function generateStaticParams() {
-  return chapterLabIds.map((id) => ({ id }));
+  return chapterLabIds.flatMap((id) => [
+    { id, archive: `${id}.zip` },
+    { id, archive: "download" },
+  ]);
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  if (!isChapterLabId(id)) {
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string; archive: string }> },
+) {
+  const { id, archive } = await params;
+  if (!isChapterLabId(id) || (archive !== "download" && archive !== `${id}.zip`)) {
     return new Response(null, { status: 404 });
   }
 

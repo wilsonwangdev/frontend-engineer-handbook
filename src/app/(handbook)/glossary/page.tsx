@@ -37,7 +37,6 @@ const prettyCodeOptions = {
 } as const;
 
 async function TermLong({ source }: { source: string }) {
-  "use cache";
   return (
     <MDXRemote
       source={source}
