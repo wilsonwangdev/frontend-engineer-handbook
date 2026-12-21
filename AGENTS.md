@@ -40,8 +40,8 @@ specs/     skills/     journal/    docs/
 | ------------ | --------------------- | ------------------------------------------------------ |
 | 安装         | `pnpm install`        |                                                        |
 | 开发服务     | `pnpm dev`            | Next.js 16 + Turbopack，3000 端口                      |
-| 生产构建     | `pnpm build`          | Cache Components + React Compiler                      |
-| 启动生产服务 | `pnpm start`          | E2E 用 `PORT=4173`                                     |
+| 生产构建     | `pnpm build`          | 导出到 out/                                            |
+| 预览生产产物 | `pnpm start`          | E2E 用 `PORT=4173`                                     |
 | 单元测试     | `pnpm test`           | Vitest                                                 |
 | E2E          | `pnpm test:e2e`       | Playwright + axe-core；CI 用这个                       |
 | E2E（本地）  | `pnpm test:e2e:local` | 跳过 webServer；TUN 模式代理用户用，见 GOTCHAS G.3     |
@@ -57,27 +57,11 @@ specs/     skills/     journal/    docs/
 ## Agent 工具链
 
 `.mcp.json` 接入了 Next.js 官方 DevTools MCP。`pnpm dev` 运行时，写任何
-Next.js 16 代码前先查 MCP（`get_errors`、`get_routes`、Cache Components
-guide、knowledge base），不要凭印象。文档：
+Next.js 16 代码前先查 MCP（get_errors、get_routes、knowledge base）。文档：
 [nextjs.org/docs/app/guides/mcp](https://nextjs.org/docs/app/guides/mcp)。
 
-本项目特定的高频踩坑（Cache Components、YAML 日期 coerce、TUN 代理）
-见 [docs/GOTCHAS.md](docs/GOTCHAS.md)，每条带一行修复。
-
-## Next.js 16 防踩坑速查
-
-> 不是 bug，但 dev 模式下的行为不符合直觉且报错信息没有指向根因。
-> 完整记录见 GOTCHAS G.1–G.9，这里只放**写代码前必查**的三条。
-
-1. **静态页面（含首页）上所有 `<Link>` 必须加 `prefetch={false}`**
-   ——否则 dev 模式下多个 `<Link>` 的 prefetch 请求会触发浏览器在页面间交替刷新，
-   服务端日志正常（HTTP 200），但浏览器无限循环。生产构建不出现，curl 看不出来。
-2. **改 `"use cache"` 函数的返回值结构后，必须清 `.next` 重编译**
-   ——函数体改动不会使持久化缓存失效。类型检查通过但运行时数据缺失。
-   轻量函数（纯 map/filter）不加 `"use cache"`，把缓存留给昂贵 I/O。
-3. **`useSearchParams()` 不能出现在 layout 的 client component 中**
-   ——会迫使 layout 变为动态渲染，与静态生成冲突 → `enqueueModel` 为 null。
-   改用 `page.tsx` 的 searchParams prop 或通过 props 下传。
+本站部署 out/，以实际部署产物验证页面和资源。入口见 [docs/DEPLOY.md](docs/DEPLOY.md)。
+历史问题和开发环境故障见 [docs/GOTCHAS.md](docs/GOTCHAS.md)。
 
 ## 语言约定
 

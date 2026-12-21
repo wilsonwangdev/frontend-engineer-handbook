@@ -11,7 +11,6 @@
  *   - 用 yaml 而非 JSON——便于人工维护、long 字段写多行 markdown
  *   - 复用 gray-matter 内嵌的 js-yaml engine，不另加依赖
  *   - 用 zod 做 schema 校验——加新条目时 build 期就能拦截字段错
- *   - "use cache" 让结果作为静态产物缓存——构建期解析一次
  */
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -48,7 +47,6 @@ const glossarySchema = z.record(z.string(), termSchema);
  * dev 环境会 console.warn 提示哪些引用被过滤掉了，方便补登记。
  */
 export async function loadGlossary(): Promise<Term[]> {
-  "use cache";
   const raw = await readFile(TERMS_PATH, "utf-8");
   const parsed = parseYaml(raw);
   const validated = glossarySchema.parse(parsed);

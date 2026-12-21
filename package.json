@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "node scripts/check-sequential.mjs && node scripts/build-search-index.mjs && next build",
-    "start": "next start",
+    "start": "serve out --no-clipboard",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -63,6 +63,7 @@
     "playwright": "^1.60.0",
     "postcss": "^8.5.15",
     "rehype-pretty-code": "^0.14.3",
+    "serve": "14.2.8",
     "size-limit": "^12.1.0",
     "tailwindcss": "^4.3.0",
     "typescript": "^6.0.3",

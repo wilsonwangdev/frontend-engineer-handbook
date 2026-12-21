@@ -8,6 +8,8 @@
 
 每条结构：症状 → 一行修复 → 完整事故链接。
 
+与 Cache Components 有关的条目记录早期部署。当前构建和发布入口见 [公网发布](DEPLOY.md)。
+
 ---
 
 ## G.1 Next.js 16 — Cache Components 下必须加 `'use cache'`

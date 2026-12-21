@@ -1,0 +1,3 @@
+/api/og /og/handbook.png 308
+/opengraph-image /og/handbook.png 308
+/labs/:id/download /labs/:id/:id.zip 308

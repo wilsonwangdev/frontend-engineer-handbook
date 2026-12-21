@@ -8,7 +8,6 @@ import rehypePrettyCode from "rehype-pretty-code";
 import { getAllDocs, getDocBySlug, getAdjacentDocs } from "@/lib/content";
 import { mdxComponents } from "@/components/mdx/components";
 import { TierBadge } from "@/components/handbook/tier-badge";
-import { SITE_URL } from "@/lib/site-url";
 import { ShareButton } from "@/components/handbook/share-button";
 import { HeadingAnchor } from "@/components/handbook/heading-anchor";
 import { Breadcrumbs } from "@/components/handbook/breadcrumbs";
@@ -25,12 +24,7 @@ const prettyCodeOptions = {
   defaultLang: "plaintext",
 } as const;
 
-// rehype-pretty-code / shiki 内部用了 Date.now()，在 Cache Components 严格
-// 模式下会被拦截。包进 "use cache" 让它作为静态产物缓存——slug 是稳定 key，
-// 命中后省去重复高亮开销。
-async function MdxBody({ slug, source }: { slug: string[]; source: string }) {
-  "use cache";
-  void slug;
+function MdxBody({ source }: { source: string }) {
   return (
     <MDXRemote
       source={source}
@@ -49,6 +43,8 @@ interface PageProps {
   params: Promise<{ slug: string[] }>;
 }
 
+export const dynamicParams = false;
+
 export async function generateStaticParams() {
   const docs = await getAllDocs();
   return docs.map((d) => ({ slug: d.slug }));
@@ -58,7 +54,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const doc = await getDocBySlug(slug);
   if (!doc) return {};
-  const ogUrl = `${SITE_URL}/api/og?title=${encodeURIComponent(doc.frontmatter.title)}&chapter=${doc.frontmatter.chapter}&desc=${encodeURIComponent(doc.frontmatter.description)}`;
+  const ogUrl = "/og" + doc.url + ".png";
   return {
     title: doc.frontmatter.title,
     description: doc.frontmatter.description,
@@ -102,7 +98,7 @@ export default async function HandbookPage({ params }: PageProps) {
         </div>
       </header>
 
-      <MdxBody slug={slug} source={doc.source} />
+      <MdxBody source={doc.source} />
       {!isSection && doc.frontmatter.chapter === 4 && (
         <div className="not-prose mt-8 flex flex-wrap gap-3 border-t border-[var(--color-border)] pt-6">
           <PathStartButton
