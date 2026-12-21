@@ -8,16 +8,12 @@ import { codeToHtml } from "shiki";
  * （github-light / github-dark），渲染产物的 token span 也带
  * --shiki-light / --shiki-dark 双 CSS 变量；现有 globals.css 的
  * 双主题切换规则会**自动覆盖**到这里。
- *
- * 包到 "use cache" 让结果作为构建产物缓存——code 字符串稳定时
- * 命中即返回，零运行时高亮开销。
- */
+ * */
 export async function highlightCode(
   code: string,
   lang: string,
   output: "block" | "code" = "block",
 ): Promise<string> {
-  "use cache";
   return codeToHtml(code, {
     lang,
     themes: { light: "github-light", dark: "github-dark" },

@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { getAllDocs } from "@/lib/content";
 import { SITE_URL } from "@/lib/site-url";
 
+export const dynamic = "force-static";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const docs = await getAllDocs();
   const today = new Date().toISOString().slice(0, 10);

@@ -77,8 +77,13 @@ async function readDoc(filePath: string, slug: string[]): Promise<ContentDoc> {
   };
 }
 
-export async function getAllDocs(): Promise<ContentDoc[]> {
-  "use cache";
+let buildDocs: Promise<ContentDoc[]> | undefined;
+
+export function getAllDocs(): Promise<ContentDoc[]> {
+  return process.env.NODE_ENV === "production" ? (buildDocs ??= readAllDocs()) : readAllDocs();
+}
+
+async function readAllDocs(): Promise<ContentDoc[]> {
   if (!(await pathExists(CONTENT_DIR))) {
     return [];
   }
@@ -127,13 +132,11 @@ export async function getAllDocs(): Promise<ContentDoc[]> {
 }
 
 export async function getDocBySlug(slug: string[]): Promise<ContentDoc | null> {
-  "use cache";
   const all = await getAllDocs();
   return all.find((d) => d.slug.join("/") === slug.join("/")) ?? null;
 }
 
 export async function getChapterTree(): Promise<ChapterMeta[]> {
-  "use cache";
   const docs = await getAllDocs();
   const byChapter = new Map<number, ChapterMeta>();
 
@@ -163,7 +166,6 @@ export async function getChapterTree(): Promise<ChapterMeta[]> {
 export async function getAdjacentDocs(
   current: ContentDoc,
 ): Promise<{ prev: ContentDoc | null; next: ContentDoc | null }> {
-  "use cache";
   if (current.frontmatter.paths?.sequential == null) return { prev: null, next: null };
 
   const all = (await getAllDocs()).filter((doc) => doc.frontmatter.paths?.sequential != null);

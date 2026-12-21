@@ -7,6 +7,8 @@ interface Props {
   params: Promise<{ topic: string }>;
 }
 
+export const dynamicParams = false;
+
 export async function generateStaticParams() {
   return topics.map((t) => ({ topic: t.id }));
 }

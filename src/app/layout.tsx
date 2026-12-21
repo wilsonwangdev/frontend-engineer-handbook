@@ -33,6 +33,7 @@ export const metadata: Metadata = {
     locale: "zh_CN",
     title: `${SITE_TITLE} · ${pkg.description.replace(/。$/, "")}`,
     description: pkg.description,
+    images: [{ url: "/og/handbook.png", width: 1200, height: 630 }],
   },
   robots: {
     index: true,
@@ -64,8 +65,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         {children}
-        <Analytics />
-        <SpeedInsights />
+        {process.env.VERCEL === "1" && <Analytics />}
+        {process.env.VERCEL === "1" && <SpeedInsights />}
       </body>
     </html>
   );
